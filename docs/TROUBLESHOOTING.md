@@ -163,6 +163,26 @@ It turns ray tracing off and takes the texture and effect sliders down one step.
 M4 / 16 GB: `GTA5_Enhanced.exe` 3.7 GB instead of over 10 GB for the whole Wine app. The
 previous values are kept in `settings.xml.gptk-bak`; copy them back to undo.
 
+### The DualShock or DualSense does not respond
+
+Run the chain check:
+
+```sh
+./tools/check-controller.py
+```
+
+It reports three layers: the macOS HID node, the Wine enumeration in the prefix, and a
+DirectInput probe (`probes/dinput_enum.c`) run inside the same prefix. With a DualShock 4
+over Bluetooth the last line reads:
+
+```
+DirectInput       Wireless Controller	Wireless Controller
+```
+
+If the pad reaches DirectInput but the game ignores it, connect it before the game starts and
+check Steam's per-game controller setting. Steam Input turns the pad into a virtual Xbox pad;
+turning it off lets the game read the DualShock directly, with PS prompts and the touchpad.
+
 ### The game runs but the intro stutters and pipelines "compile" for seconds
 
 That is shader translation in D3DMetal, not a broken install. Watch the Metal HUD

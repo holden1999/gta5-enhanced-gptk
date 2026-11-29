@@ -185,6 +185,31 @@ BridgePlay and the gamefix start the title exactly as Play does. It is a launche
 **not** a recompiled binary: the game still runs x86-64 under Rosetta. What a real
 native build would take is written down in [docs/PORTING.md](docs/PORTING.md).
 
+## Controller
+
+The game supports DualShock 4 and DualSense directly, and Wine passes the pad through to
+DirectInput. Check the whole chain with:
+
+```
+./tools/check-controller.py
+```
+
+Expected with a DualShock 4 over Bluetooth:
+
+```
+macOS HID         DUALSHOCK 4 Wireless Controller
+Wine enumeration  VID_054C&PID_09CC
+DirectInput       Wireless Controller	Wireless Controller
+PASS: a Windows program in this prefix sees a game controller.
+```
+
+The probe compiles `probes/dinput_enum.c` with mingw-w64 and runs it in the game's own
+prefix. Without mingw it still checks the macOS HID node and the Wine enumeration.
+
+Connect the pad before the game starts. If it shows up as an Xbox pad with Xbox glyphs,
+Steam Input is translating it: turn the per-game Steam Input override off (Properties >
+Controller) so the game reads the DualShock itself and keeps the touchpad and PS prompts.
+
 ## Performance
 
 ```sh

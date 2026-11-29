@@ -49,6 +49,27 @@ MEMORY = {
 
 PROFILES = {"memory": MEMORY}
 
+# For a 16 GB Mac that still swaps with the memory profile: Normal textures, every effect at
+# its lowest useful step, shorter LOD distance, fewer streamed peds and vehicles.
+LOW = dict(MEMORY)
+LOW.update({
+    "TextureQuality": "0",
+    "ShadowQuality": "1",
+    "ReflectionQuality": "1",
+    "WaterQuality": "1",
+    "GrassQuality": "1",
+    "ParticleQuality": "1",
+    "Tessellation": "1",
+    "AnisotropicFiltering": "2",
+    "HDTextureSwapsPerFrame": "25",
+    "LodScale": "0.800000",
+    "MaxLodScale": "0.800000",
+    "CityDensity": "0.800000",
+    "PedVarietyMultiplier": "0.800000",
+    "VehicleVarietyMultiplier": "0.800000",
+})
+PROFILES["low"] = LOW
+
 
 def default_path():
     steam = os.environ.get("STEAM_SUPPORT", os.path.expanduser("~/Library/Application Support/Steam"))
