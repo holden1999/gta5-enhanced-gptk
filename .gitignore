@@ -3,3 +3,4 @@
 *.gptk-bak
 __pycache__/
 *.pyc
+graphify-out/
