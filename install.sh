@@ -267,6 +267,20 @@ if [ -x "$HERE/tools/set-launch-options.py" ]; then
   fi
 fi
 
+# --- 6. video settings: a windowed mode so alt-tab survives -----------------
+# The game asks WIN32 for a display mode, Wine answers -2, and a fullscreen swapchain does
+# not resume when focus returns. Windowed Borderless never changes the mode, and
+# PauseOnFocusLoss=0 keeps the simulation alive while another app is in front.
+if [ -x "$HERE/tools/set-video-settings.py" ] && "$HERE/tools/set-video-settings.py" --check >/dev/null 2>&1; then
+  log "== video settings"
+  if [ "$MODE" = install ] && [ "${GTA5_KEEP_VIDEO:-0}" != 1 ]; then
+    "$HERE/tools/set-video-settings.py" --mode windowed --pause-on-focus-loss off || \
+      warn "could not write settings.xml; quit the game and run ./install.sh again"
+  else
+    "$HERE/tools/set-video-settings.py" --check
+  fi
+fi
+
 # --- 7. summary -------------------------------------------------------------
 log ""
 if [ "$MODE" = check ]; then

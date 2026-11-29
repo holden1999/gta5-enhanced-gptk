@@ -117,6 +117,52 @@ lsof -p "$(pgrep -f 'GTA5_Enhanced.exe' | head -1)" | grep -c '\.rpf'
 Three or more open archives and real CPU mean loading. Zero archives and 0 % CPU mean
 the render thread failed; read `agility-proxy.log` for the device result.
 
+### Alt-tab freezes the picture, or the game does not come back
+
+The game asked Windows for a display mode and Wine refused it:
+
+```
+err:system:NtUserChangeDisplaySettings Changing L"\\\\.\\DISPLAY1" display settings returned -2.
+```
+
+With a fullscreen or borderless-fullscreen swapchain, the mode switch on focus loss leaves
+the picture stale when focus returns. Quit the game first, because it rewrites
+`settings.xml` on exit, then set a windowed mode and stop pausing on focus loss:
+
+```sh
+./tools/set-video-settings.py --mode windowed --pause-on-focus-loss off
+./tools/set-video-settings.py --check
+```
+
+The `.app` launcher applies the same pair on every start. Override it with
+`GTA5_VIDEO_MODE=windowed|windowed-borderless|borderless|fullscreen|keep`. The Enhanced build
+normalizes `windowed-borderless` (2) back to `windowed` (1), so `1` is the value that holds.
+
+Proof that the title came back alive: switch to another app, wait, switch back, then capture
+the game window twice about five seconds apart. Different images are a live frame. The game
+window can be captured by its id:
+
+```sh
+swift /tmp/winlist.swift | grep 'Grand Theft Auto V'    # id=...
+screencapture -x -l<id> /tmp/a.png
+```
+
+### The Wine app uses 10 GB or more and the Mac swaps
+
+D3DMetal reports 12 GB of video memory, and video memory is system memory on Apple Silicon.
+The Maximum RT preset then fills it with Very High textures and ray tracing at quality 3. On
+a 16 GB Mac that pushes the Wine app past 10 GB. Apply the memory profile with the game
+closed:
+
+```sh
+./tools/set-graphics-profile.py --profile memory
+./tools/set-graphics-profile.py --check
+```
+
+It turns ray tracing off and takes the texture and effect sliders down one step. Measured on
+M4 / 16 GB: `GTA5_Enhanced.exe` 3.7 GB instead of over 10 GB for the whole Wine app. The
+previous values are kept in `settings.xml.gptk-bak`; copy them back to undo.
+
 ### The game runs but the intro stutters and pipelines "compile" for seconds
 
 That is shader translation in D3DMetal, not a broken install. Watch the Metal HUD

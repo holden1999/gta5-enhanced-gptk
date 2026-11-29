@@ -43,4 +43,14 @@ if [ "$ok" = 0 ]; then
   exit 1
 fi
 
+# Alt-tab freezes the picture when the game owns a fullscreen display mode: Wine answers
+# its mode request with -2 and the swapchain never resumes. A windowed mode never changes
+# the mode, and PauseOnFocusLoss=0 keeps it running while another app is in front.
+# Override with GTA5_VIDEO_MODE=windowed|windowed-borderless|borderless|fullscreen|keep.
+VIDEO_MODE="${GTA5_VIDEO_MODE:-windowed}"
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+if [ "$VIDEO_MODE" != keep ] && [ -f "$RES/set-video-settings.py" ]; then
+  python3 "$RES/set-video-settings.py" --mode "$VIDEO_MODE" --pause-on-focus-loss off >/dev/null 2>&1 || true
+fi
+
 open "steam://rungameid/$APPID"

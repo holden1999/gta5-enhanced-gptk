@@ -90,6 +90,16 @@ ARGS=-nobattleye
 DLLOVERRIDES=dxgi=n,b;d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b
 ```
 
+**Game video settings** (`Documents/Rockstar Games/GTAV Enhanced/settings.xml`, only when the
+game is closed)
+
+| Key | Value | Why |
+|---|---|---|
+| `Windowed` | `1` (Windowed) | a fullscreen swapchain does not resume after alt-tab; the Enhanced build normalizes `2` back to `1` |
+| `PauseOnFocusLoss` | `0` | the title keeps running while another app is in front |
+
+Set `GTA5_KEEP_VIDEO=1` to leave both alone.
+
 **Steam launch options** (`localconfig.vdf`, only when Steam is closed)
 
 ```
@@ -187,6 +197,14 @@ Levers that matter on this stack, largest first: DLSS mapped to MetalFX through 
 under the panel refresh. GPU time and frame interval come from the Metal HUD, not from
 feel.
 
+On a 16 GB Mac, apply the memory profile first: the Maximum RT preset asks for 12 GB of
+video memory, and video memory is system memory. The profile costs ray tracing and one
+step of texture quality, and it took the Wine app from over 10 GB to about 4 GB:
+
+```sh
+./tools/set-graphics-profile.py --profile memory   # game closed
+```
+
 ## Rebuilding the patch DLLs
 
 ```sh
@@ -221,6 +239,11 @@ gamefix, and puts the Steam launch options back.
 ## Notes and limits
 
 - **Story mode only.** `-nobattleye` is required; BattlEye needs a Windows kernel driver.
+- **Alt-tab needs a windowed mode.** The game asks Wine for a display mode, Wine answers
+  `-2`, and a fullscreen swapchain does not resume on return. The `.app` launcher sets
+  Windowed Borderless plus `PauseOnFocusLoss=0` before it starts Steam; for a plain Steam
+  launch, run `./tools/set-video-settings.py --mode windowed-borderless
+  --pause-on-focus-loss off` while the game is closed.
 - **Not a native port.** D3D12 is translated by D3DMetal; shader translation warnings
   and pipeline-compile hitches are normal for this path.
 - **DXVK serves the launcher only.** The game must keep Apple's `d3d12` and `dxgi`;
