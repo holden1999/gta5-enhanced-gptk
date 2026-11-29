@@ -70,6 +70,29 @@ LOW.update({
 })
 PROFILES["low"] = LOW
 
+# Every ray-tracing feature at its highest quality, full-resolution RT reflections, all BVH
+# types. Composes with whatever base the other profiles set: only RT keys are touched.
+MAX_RT = {
+    "Raytracing_Enabled": "true",
+    "Raytracing_StaticBvhEnabled": "true",
+    "Raytracing_DynamicBvhEnabled": "true",
+    "Raytracing_TreeBvhEnabled": "true",
+    "Raytracing_GrassBvhEnabled": "true",
+    "RTShadows_Enabled": "true",
+    "RTShadows_Quality": "3",
+    "RTAmbientOcclusion_Enabled": "true",
+    "RTAmbientOcclusion_Quality": "3",
+    "RTReflection_Enabled": "true",
+    "RTReflection_Quality": "3",
+    "RTIndirectDiffuse_Enabled": "true",
+    "RTIndirectDiffuse_Quality": "3",
+    "RTCharacterShadow_Enabled": "true",
+    "RTApplyAOToFillLights": "true",
+    "RTIndirectDiffuse_SecondBounce_Enabled": "true",
+    "RTReflection_FullRes_Enabled": "true",
+}
+PROFILES["max-rt"] = MAX_RT
+
 
 def default_path():
     steam = os.environ.get("STEAM_SUPPORT", os.path.expanduser("~/Library/Application Support/Steam"))

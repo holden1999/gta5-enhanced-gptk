@@ -163,6 +163,36 @@ It turns ray tracing off and takes the texture and effect sliders down one step.
 M4 / 16 GB: `GTA5_Enhanced.exe` 3.7 GB instead of over 10 GB for the whole Wine app. The
 previous values are kept in `settings.xml.gptk-bak`; copy them back to undo.
 
+### The Rockstar launcher sits for a minute before the game starts
+
+Measure it instead of guessing:
+
+```sh
+./tools/launch-timeline.py
+```
+
+A measured launch on M4 / macOS 27.2:
+
+```
+   0.0s  Command line
+  16.4s  Time to start up        (RGL measured 16902 ms)
+  48.0s  SIGNED IN
+  49.3s  Attempting external title launch
+```
+
+So the launcher itself takes about 50 s, and the wrapper then starts the game. Two of the
+gaps are CEF and the account calls; Wine resolves the Mac's host name to every address on the
+machine, including a virtual bridge such as `192.168.2.1` that has no route, and CEF waits for
+that lookup to time out. Check and pin it:
+
+```sh
+./tools/pin-hostname.sh --check        # lists 127.0.0.1, 192.168.2.1, 192.168.100.4
+sudo ./tools/pin-hostname.sh           # pins the LAN address in /etc/hosts
+```
+
+Upstream Bridgeplay traces a 60 s CEF timeout to this lookup. The rest of the wait is
+Rockstar's own sign-in over the network; it does not shrink with Wine settings.
+
 ### The DualShock or DualSense does not respond
 
 Run the chain check:

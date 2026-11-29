@@ -154,6 +154,11 @@ flip-discard swapchain, present, device-removed reason. It stages the game-folde
 `dxgi` pair too, so it measures the same DLL selection the game gets. It prints `PASS`
 or the first failing step, and does not launch the game.
 
+If the launcher pauses about 20 s before sign-in, check the host name. Wine resolves the Mac's
+name to every address on the machine, including a virtual bridge with no route, and CEF waits
+for the lookup to time out. `./tools/launch-timeline.py` shows where a launch spent its time,
+and `./tools/pin-hostname.sh --check` shows the addresses.
+
 Expected on a working install:
 
 ```
