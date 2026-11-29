@@ -131,6 +131,14 @@ static void load_real(void) {
       log_line("proxy: D3D12 not offered to this host");
       return;
     }
+    /* The launcher and its helpers answer "no D3D12" so their CEF keeps the D3D11 path.
+     * Wine's vkd3d (d3d12_wine.dll) calls into whatever dxgi the prefix has, and the
+     * launcher's updated build faults at rip 0 once that dxgi is DXVK's. */
+    if (!is_game) {
+      stub_only = 1;
+      log_line("proxy: D3D12 not offered to this host");
+      return;
+    }
     if (is_game) {
       real_module = LoadLibraryExW(L"C:\\windows\\system32\\d3d12_gptk.dll", NULL,
                                    LOAD_WITH_ALTERED_SEARCH_PATH);

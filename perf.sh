@@ -37,7 +37,7 @@ set_hud() {
 }
 
 case "${1:-stats}" in
-  hud) set_hud "${2:-on}" ;;
+  hud) set_hud "$([ "${2:-on}" = off ] && echo 0 || echo 1)" ;;
   nvapi) set_key NVAPI "$([ "${2:-on}" = on ] && echo 1 || echo 0)"; echo "NVAPI=$([ "${2:-on}" = on ] && echo 1 || echo 0) (next launch: DLSS menu appears if D3DMetal's shim loads)"; ;;
   ab)   set_key NVAPI 1; set_hud 1; echo "A/B armed: NVAPI=1, MTL_HUD_ENABLED=1. Quit the game, start it from Steam, read GPU time in the overlay. Rollback: ./perf.sh nvapi off" ;;
   stats)

@@ -40,15 +40,23 @@ PFX="$LIB/steamapps/compatdata/$APPID/pfx"
 SYS="$PFX/drive_c/windows/system32"
 
 RUNNER=""
-for c in "$BP_SUPPORT"/runners/*/CrossOver; do
-  [ -d "$c/lib64/apple_gptk" ] && RUNNER="$c"
-done
+BUILD="$(cat "$LIB/steamapps/compatdata/$APPID/notproton-build" 2>/dev/null | head -1)"
+if [ -n "$BUILD" ] && [ -d "$BP_SUPPORT/runners/crossover-$BUILD/CrossOver/lib64/apple_gptk" ]; then
+  RUNNER="$BP_SUPPORT/runners/crossover-$BUILD/CrossOver"
+fi
+if [ -z "$RUNNER" ]; then
+  for c in "$BP_SUPPORT"/runners/*/CrossOver; do
+    [ -d "$c/lib64/apple_gptk" ] && RUNNER="$c"
+  done
+fi
 ENGINE_W=""; ENGINE_U=""
 [ -n "$RUNNER" ] && ENGINE_W="$RUNNER/lib/wine/x86_64-windows" && ENGINE_U="$RUNNER/lib/wine/x86_64-unix"
 
 log "== removing game patches"
 restore "$GAME/d3d12.dll"
 restore "$GAME/d3d12core.dll"
+restore "$GAME/dxgi.dll"
+restore "$GAME/dxgi.so"
 
 log "== removing prefix patches"
 restore "$SYS/d3d12_gptk.dll"
@@ -65,12 +73,24 @@ if [ -n "$ENGINE_W" ]; then
   if [ -L "$ENGINE_U/dxgi.so" ]; then act rm -f "$ENGINE_U/dxgi.so"; log "  removed  $ENGINE_U/dxgi.so"; fi
   restore "$ENGINE_W/d3d12.dll"
   if [ -L "$ENGINE_U/d3d12.so" ]; then act rm -f "$ENGINE_U/d3d12.so"; log "  removed  $ENGINE_U/d3d12.so"; fi
+  NPB="$RUNNER/lib/notproton-backends/dxvk/x86_64-windows"
+  if [ -d "$NPB" ]; then
+    for f in dxgi.dll d3d10core.dll d3d11.dll; do restore "$NPB/$f"; done
+    act rmdir "$NPB" "$RUNNER/lib/notproton-backends/dxvk" "$RUNNER/lib/notproton-backends" 2>/dev/null || true
+  fi
 fi
 
 log "== restoring BridgePlay gamefix and Steam launch options"
 restore "$BP_SUPPORT/gamefixes/$APPID.conf"
 for f in "$STEAM_SUPPORT"/userdata/*/config/localconfig.vdf; do
-  [ -f "$f.gptk-bak" ] && restore "$f"
+  [ -f "$f.gptk-bak" ] || continue
+  # Only this app's key: restoring the whole file would revert every other title too.
+  if [ "$MODE" = install ]; then
+    "$HERE/tools/restore-launch-options.py" --appid "$APPID" --file "$f" --backup "$f.gptk-bak" || \
+      echo "  warning: could not restore LaunchOptions in $f"
+  else
+    "$HERE/tools/restore-launch-options.py" --appid "$APPID" --file "$f" --backup "$f.gptk-bak" --check || true
+  fi
 done
 
 log ""

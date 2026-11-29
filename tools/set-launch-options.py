@@ -107,7 +107,7 @@ def main():
         print("LaunchOptions for %s already set" % args.appid)
         return 0
 
-    if subprocess.run(["pgrep", "-f", "Steam.app/Contents/MacOS/steam_osx"],
+    if subprocess.run(["pgrep", "-x", "steam_osx"],
                       stdout=subprocess.DEVNULL).returncode == 0:
         print("Steam is running; close it and run this again", file=sys.stderr)
         print("manual: Properties > General > Launch Options > %s" % args.value, file=sys.stderr)

@@ -24,14 +24,17 @@ rm -rf "$TMP"; mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 cp -f "$HERE/dist/verify.exe" "$TMP/gta5-verify.exe"
 cp -f "$HERE/dist/d3d12core.dll" "$TMP/d3d12core.dll"
+# The game loads its dxgi from its own folder, not system32 (dxgi=n,b), so the probe must too.
+cp -f "$RUNNER/lib64/apple_gptk/wine/x86_64-windows/dxgi.dll" "$TMP/dxgi.dll"
+cp -f "$RUNNER/lib64/apple_gptk/external/libd3dshared.dylib" "$TMP/dxgi.so"
 
 echo "prefix: $PFX"
 echo "runner: $(basename "$(dirname "$RUNNER")")"
 echo
 cd "$TMP"
 set +e
-WINEPREFIX="$PFX" WINEMSYNC=1 CX_GRAPHICS_BACKEND=d3dmetal WINEDEBUG=-all \
-WINEDLLOVERRIDES="d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b" \
+WINEPREFIX="$PFX" WINEMSYNC=1 CX_GRAPHICS_BACKEND=dxvk WINEDEBUG=-all \
+WINEDLLOVERRIDES="dxgi=n,b;d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b" \
 "$RUNNER/lib/wine/x86_64-unix/wine" 'C:\gta5-verify\gta5-verify.exe'
 rc=$?
 set -e

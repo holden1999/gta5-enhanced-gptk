@@ -27,7 +27,11 @@ GAME="$LIB/steamapps/common/Grand Theft Auto V Enhanced"
 ok=1
 [ -f "$GAME/d3d12core.dll" ] || { ok=0; echo "missing game/d3d12core.dll (run install.sh)"; }
 [ -f "$GAME/d3d12.dll" ] || { ok=0; echo "missing game/d3d12.dll (run install.sh)"; }
+[ -f "$GAME/dxgi.dll" ] || { ok=0; echo "missing game/dxgi.dll (run install.sh)"; }
+[ -f "$GAME/dxgi.so" ] || { ok=0; echo "missing game/dxgi.so (run install.sh)"; }
 grep -q 'd3d12core=n,b' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks d3d12core=n,b (run install.sh)"; }
+grep -q 'dxgi=n,b' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks dxgi=n,b (run install.sh)"; }
+grep -q '^BACKEND=dxvk' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks BACKEND=dxvk (run install.sh)"; }
 
 if [ "$CHECK" = 1 ]; then
   [ "$ok" = 1 ] && echo "patched chain present: $GAME"

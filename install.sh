@@ -54,7 +54,7 @@ stage_file() {
   fi
   [ -f "$src" ] || die "missing source file: $src"
   backup "$dst"
-  act mkdir -p "$(dirname "$dst")"
+  [ -d "$(dirname "$dst")" ] || act mkdir -p "$(dirname "$dst")"
   act cp -f "$src" "$dst"
   if [ "$MODE" = install ]; then log "  staged  $label"; else log "  plan    $label"; fi
 }
@@ -98,11 +98,22 @@ SYS="$PFX/drive_c/windows/system32"
 [ -d "$PFX" ] || die "no Wine prefix at $PFX — run the game once from Steam through BridgePlay first"
 
 RUNNER=""
-for c in "$BP_SUPPORT"/runners/*/CrossOver; do
-  [ -d "$c/lib64/apple_gptk/wine/x86_64-windows" ] || continue
-  [ -f "$c/lib64/apple_gptk/external/libd3dshared.dylib" ] || continue
-  RUNNER="$c"
-done
+# Pin the runner BridgePlay actually launches this appid with. The glob below takes the last
+# alphabetical match, which is not the selected engine once several runners carry GPTK.
+BUILD="$(cat "$LIB/steamapps/compatdata/$APPID/notproton-build" 2>/dev/null | head -1)"
+if [ -n "$BUILD" ]; then
+  C="$BP_SUPPORT/runners/crossover-$BUILD/CrossOver"
+  if [ -d "$C/lib64/apple_gptk/wine/x86_64-windows" ] && [ -f "$C/lib64/apple_gptk/external/libd3dshared.dylib" ]; then
+    RUNNER="$C"
+  fi
+fi
+if [ -z "$RUNNER" ]; then
+  for c in "$BP_SUPPORT"/runners/*/CrossOver; do
+    [ -d "$c/lib64/apple_gptk/wine/x86_64-windows" ] || continue
+    [ -f "$c/lib64/apple_gptk/external/libd3dshared.dylib" ] || continue
+    RUNNER="$c"
+  done
+fi
 [ -n "$RUNNER" ] || die "no BridgePlay runner with Apple GPTK found under $BP_SUPPORT/runners/*/CrossOver"
 
 GPTK="$RUNNER/lib64/apple_gptk"
@@ -138,8 +149,33 @@ else
   log "  ok      engine d3d12.so -> libd3dshared"
 fi
 
+# --- 2b. launcher D3D11: a DXVK backend the wrapper can select --------------
+# Rockstar's launcher paints its CEF window through D3D11 and asks DXGI for
+# DXGID3D10CreateDevice, which Apple's D3DMetal does not implement. The 26.3 engine has an
+# empty lib/notproton-backends, so the wrapper has no dxgi to stage. Build a dxvk backend
+# from the WineCX engine's own DXVK: dxgx.dll IS DXVK's dxgi, and d3d10core is mandatory.
+log "== engine: DXVK backend for the launcher's D3D11"
+NPB="$RUNNER/lib/notproton-backends"
+SRC=""
+for c in "$BP_SUPPORT"/engines/*.app/Contents/SharedSupport/CrossOver/lib/notproton-backends \
+         "$BP_SUPPORT"/runners/*/CrossOver/lib/notproton-backends; do
+  [ -f "$c/rockstar-shim/x86_64-windows/dxgx.dll" ] || continue
+  [ -f "$c/dxvk/x86_64-windows/d3d10core.dll" ] || continue
+  [ -f "$c/dxvk/x86_64-windows/d3d11.dll" ] || continue
+  SRC="$c"; break
+done
+if [ -n "$SRC" ]; then
+  stage_file "$SRC/rockstar-shim/x86_64-windows/dxgx.dll" "$NPB/dxvk/x86_64-windows/dxgi.dll" "lib/notproton-backends/dxvk/x86_64-windows/dxgi.dll (DXVK)"
+  stage_file "$SRC/dxvk/x86_64-windows/d3d10core.dll" "$NPB/dxvk/x86_64-windows/d3d10core.dll" "lib/notproton-backends/dxvk/x86_64-windows/d3d10core.dll"
+  stage_file "$SRC/dxvk/x86_64-windows/d3d11.dll" "$NPB/dxvk/x86_64-windows/d3d11.dll" "lib/notproton-backends/dxvk/x86_64-windows/d3d11.dll"
+else
+  warn "no DXVK found in any BridgePlay engine or runner."
+  warn "Install the WineCX 11.x engine in BridgePlay (Settings), then run ./install.sh again."
+  warn "Without it the Rockstar launcher cannot draw its window and the title never starts."
+fi
+
 # --- 3. prefix-level D3D ----------------------------------------------------
-log "== prefix: D3DMetal pair, framework, dxgi pair, stock fallback"
+log "== prefix: D3DMetal pair, framework, stock fallback"
 stage_file "$GPTK/wine/x86_64-windows/d3d12.dll" "$SYS/d3d12_gptk.dll" "system32 d3d12_gptk.dll (Apple D3DMetal)"
 stage_file "$GPTK/external/libd3dshared.dylib"  "$SYS/d3d12_gptk.so"  "system32 d3d12_gptk.so"
 
@@ -156,33 +192,58 @@ else
 fi
 
 # the launcher path: keep Wine's own d3d12 under a second name, then install the proxy
-if [ ! -f "$SYS/d3d12_wine.dll" ] && [ -f "$SYS/d3d12.dll" ]; then
-  act cp -p "$SYS/d3d12.dll" "$SYS/d3d12_wine.dll"
+# The fallback must be Wine's stock PE. A later run must not copy Apple's PE there: the
+# launcher then takes the D3DMetal path the proxy exists to avoid.
+STOCK=""
+for c in "$SYS/d3d12.dll.gptk-bak" "$ENGINE_W/d3d12.dll.gptk-bak"; do
+  if [ -f "$c" ] && ! cmp -s "$c" "$GPTK/wine/x86_64-windows/d3d12.dll"; then STOCK="$c"; break; fi
+done
+if [ -z "$STOCK" ] && [ -f "$SYS/d3d12.dll" ] && ! cmp -s "$SYS/d3d12.dll" "$GPTK/wine/x86_64-windows/d3d12.dll"; then
+  STOCK="$SYS/d3d12.dll"
+fi
+if [ -z "$STOCK" ]; then
+  warn "no stock Wine d3d12 to keep as d3d12_wine.dll; the launcher keeps its builtin d3d12"
+elif [ -f "$SYS/d3d12_wine.dll" ] && cmp -s "$STOCK" "$SYS/d3d12_wine.dll"; then
+  log "  ok      system32 d3d12_wine.dll (stock fallback)"
+else
+  [ -f "$SYS/d3d12_wine.dll" ] || backup "$SYS/d3d12_wine.dll"
+  act cp -f "$STOCK" "$SYS/d3d12_wine.dll"
   if [ "$MODE" = install ]; then log "  staged  system32 d3d12_wine.dll (stock fallback)"; else log "  plan    system32 d3d12_wine.dll (stock fallback)"; fi
 fi
 stage_file "$DIST/d3d12.dll" "$SYS/d3d12.dll" "system32 d3d12.dll (agility proxy)"
 
-stage_file "$GPTK/wine/x86_64-windows/dxgi.dll" "$SYS/dxgi.dll" "system32 dxgi.dll (Apple D3DMetal)"
-stage_file "$GPTK/external/libd3dshared.dylib"  "$SYS/dxgi.so"  "system32 dxgi.so"
+# Notice: system32 dxgi is NOT touched. The launcher needs DXVK's dxgi, and the wrapper
+# stages it there on every launch from the dxvk backend above. Apple's dxgi lives in the
+# game folder, where dxgi=n,b picks it up for the game only.
 
 # --- 4. game folder ---------------------------------------------------------
 log "== game folder: agility proxy as d3d12.dll and d3d12core.dll"
 stage_file "$DIST/d3d12.dll"     "$GAME/d3d12.dll"     "game d3d12.dll"
 stage_file "$DIST/d3d12core.dll" "$GAME/d3d12core.dll" "game d3d12core.dll (exports D3D12SDKVersion 619)"
+# Apple's dxgi beside the exe: the game's process must get D3DMetal's DXGI (it accepts the
+# null factory D3D12CreateDevice passes), while the launcher keeps DXVK's D3D11-capable one
+# from system32. dxgi=n,b in the gamefix makes this pair win over system32.
+stage_file "$GPTK/wine/x86_64-windows/dxgi.dll" "$GAME/dxgi.dll" "game dxgi.dll (Apple D3DMetal)"
+stage_file "$GPTK/external/libd3dshared.dylib"  "$GAME/dxgi.so"  "game dxgi.so"
 
 # --- 5. BridgePlay gamefix --------------------------------------------------
 log "== BridgePlay gamefix"
 CONF="$BP_SUPPORT/gamefixes/$APPID.conf"
 CONF_BODY="# GTA V Enhanced under BridgePlay + Apple D3DMetal (managed by gta5-enhanced-gptk)
 NVAPI=0
-BACKEND=d3dmetal
+# DXVK serves the Rockstar launcher's D3D11 and its DXGID3D10CreateDevice. Apple's
+# D3DMetal implements neither, and without this the launcher stops at
+# \"[subsystem] Initializing group 1...\" or faults once its auto-update lands.
+BACKEND=dxvk
 ROCKSTAR_SHIM=1
 ARGS=-nobattleye
-# d3d12core=n,b sends the game's Agility activation to the proxy; without it Wine loads its
-# own stub, whose D3D12GetInterface aborts with \"unimplemented function\" (ERR_GFX_INIT).
-DLLOVERRIDES=d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b
+# dxgi=n,b loads the game's own Apple dxgi from the game folder, so the launcher gets
+# DXVK's dxgi from system32 and the game gets Apple's. d3d12core=n,b sends the game's
+# Agility activation to the proxy; without it Wine loads its own stub, whose
+# D3D12GetInterface aborts with \"unimplemented function\" (ERR_GFX_INIT).
+DLLOVERRIDES=dxgi=n,b;d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b
 "
-if [ -f "$CONF" ] && [ "$(cat "$CONF")" = "$CONF_BODY" ]; then
+if [ -f "$CONF" ] && [ "$(cat "$CONF")" = "$(printf '%s' "$CONF_BODY")" ]; then
   log "  ok      gamefixes/$APPID.conf"
 else
   backup "$CONF"
@@ -201,8 +262,8 @@ if [ -x "$HERE/tools/set-launch-options.py" ]; then
   if [ "$MODE" != install ]; then
     "$HERE/tools/set-launch-options.py" --appid "$APPID" --check || true
   else
-    "$HERE/tools/set-launch-options.py" --appid "$APPID" --value 'CX_GRAPHICS_BACKEND=d3dmetal %command%' || \
-      warn "launch options unchanged; set them by hand: CX_GRAPHICS_BACKEND=d3dmetal %command%"
+    "$HERE/tools/set-launch-options.py" --appid "$APPID" --value 'WINEMSYNC=1 CX_GRAPHICS_BACKEND=dxvk %command%' || \
+      warn "launch options unchanged; set them by hand: WINEMSYNC=1 CX_GRAPHICS_BACKEND=dxvk %command%"
   fi
 fi
 

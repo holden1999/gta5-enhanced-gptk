@@ -7,13 +7,52 @@ which D3D12 step fails, before touching anything.
 
 | File | What it answers |
 |---|---|
-| `steamapps/compatdata/3240220/bridgeplay-run.log` | launch arguments, environment, applied gamefix keys, runner build |
+| `steamapps/compatdata/3240220/bridgeplay-run.log` | launch arguments, environment, applied gamefix keys, runner build, staged DLLs |
 | `~/Library/Application Support/bridgeplay/launchers/3240220/bridgeplay-wine.log` | Wine stderr, Metal/overlay messages |
-| `pfx/drive_c/users/steamuser/Documents/Rockstar Games/Launcher/launcher.log` | `[gamelaunch] Found game window:` and the exit code |
-| `pfx/drive_c/agility-proxy.log` | every proxy export call, the adapter pointer and the `HRESULT` |
+| `pfx/drive_c/users/steamuser/Documents/Rockstar Games/Launcher/launcher.log` | `[titlestorage]`, `[gamelaunch] Found game window:`, the exit code |
+| `pfx/.../AppData/Local/Rockstar Games/Social Club/Launcher/Renderer/socialclub_helper.log` | the launcher's Chromium host. A new line proves the window subsystem started |
+| `pfx/.../AppData/Local/Rockstar Games/Launcher/stub.log` | `PlayGTAV.exe`'s view: the RGL exit code |
+| `pfx/drive_c/agility-proxy.log` | every proxy export call, the host it routed, the adapter pointer and the `HRESULT` |
 | `pfx/.../AppData/Local/Rockstar Games/GTAV Enhanced/CrashLogs/` | minidump and `crashcontext.log` (adapter, factory state) |
 
 ## Symptoms
+
+### The launcher exits 2-3 s after Play, no window
+
+Read `launcher.log`. If it ends at `[subsystem] Initializing group 1...` and
+`socialclub_helper.log` has no new entry, the launcher never created its window. Check
+the DXVK trio and the backend:
+
+```sh
+grep -E 'BACKEND|dxgi=n,b' "$HOME/Library/Application Support/bridgeplay/gamefixes/3240220.conf"
+grep -E 'backend=|staged lib/notproton-backends/dxvk' \
+  "/path/to/SteamLibrary/steamapps/compatdata/3240220/bridgeplay-run.log" | tail -6
+```
+
+A run that logs `backend=wined3d` or `dxgi=b` is not on the working path. Run
+`./install.sh`, then check that
+`runners/<runner>/CrossOver/lib/notproton-backends/dxvk/x86_64-windows/` holds `dxgi.dll`,
+`d3d10core.dll` and `d3d11.dll`. Without a DXVK-carrying engine the installer cannot
+build it; install the WineCX 11.x engine in BridgePlay first.
+
+### `Application exited with code 3221225477` in `stub.log`
+
+`0xC0000005` from `Launcher.exe` right after the launcher's auto-update. Confirm in
+`agility-proxy.log` that every `launcher.exe` block says
+`proxy: D3D12 not offered to this host`. If a block says
+`provider=d3d12_stock.dll` and `real d3d12 at ...d3d12_wine.dll`, the proxy is older
+than this repository: rebuild with `./build.sh` and re-run `./install.sh`. Wine's vkd3d
+on DXVK's `dxgi` is what faults.
+
+### The launcher closes after about 50 s and says it needs a restart
+
+That is the launcher's own update, not a failure:
+
+```
+[titleupdater] Update of Rockstar Games Launcher succeeded; needs restart to complete.
+```
+
+Press Play again. The second run signs in and launches the game.
 
 ### `ERR_GFX_INIT` — "Failed to initialize graphics device. Please reboot or reinstall latest DirectX runtime"
 
@@ -34,13 +73,14 @@ The game sees an adapter it cannot use. Two causes:
 
 - `NVAPI=1` advertises an NVIDIA adapter that D3DMetal does not back. The installer
   writes `NVAPI=0`.
-- `dxgi.dll` in the runner is still Wine's. Check the third line of
-  `bridgeplay-wine.log`: `graphics: backend=d3dmetal` alone does not prove Apple's
-  `dxgi` is loaded.
+- The game is loading DXVK's `dxgi` instead of Apple's. Check that `dxgi.dll` and
+  `dxgi.so` exist in the game folder and that the gamefix carries `dxgi=n,b`.
+  `bridgeplay-wine.log` saying `backend=dxvk` is expected: that backend is for the
+  launcher, and the game-folder pair overrides it for the game.
 
 ### `ERR_SYS_SYSREQ_GPU`
 
-The title fell back to Wine's vkd3d or DXVK path: the prefix got Wine's `d3d12` instead
+The title fell back to Wine's vkd3d path: the prefix got Wine's `d3d12` instead
 of Apple's. Re-run `./install.sh`; confirm `system32\d3d12_gptk.dll` and
 `system32\d3d12_gptk.so` exist and the framework sits beside them.
 
@@ -51,7 +91,7 @@ of Apple's. Re-run `./install.sh`; confirm `system32\d3d12_gptk.dll` and
 built against. `./install.sh` copies the runner's own framework into the prefix; do not
 mix a 3.0 framework with 4.0 shims.
 
-### The game exits about 3 seconds after Play, no window
+### The game exits about 3 seconds after `[gamelaunch] Launch Path`, no window
 
 The proxy loaded but the real D3DMetal DLL is missing or is another proxy. Check
 `agility-proxy.log`:
@@ -64,12 +104,18 @@ proxy: gptk load failed, err=...
 Re-run `./install.sh`. If `system32\d3d12_gptk.dll` is a small file (~90 KB) it is the
 stock D3D12, not D3DMetal (196,608 B).
 
-### The launcher window is blank, or authentication never finishes
+### The launcher paints, but the game window never appears
 
-The CEF launcher renders through D3D11. With Apple's `dxgi` in the runner it may fall
-back to software drawing. The wrapper still starts the game once the token is valid;
-if sign-in is stuck, check `launcher.log` for `[subsystem] Initializing group 1...` and
-confirm `ROCKSTAR_SHIM=1` is in the gamefix.
+`[gamelaunch] Found game window:` missing from `launcher.log` while
+`GTA5_Enhanced.exe` runs means the title is still initialising. Check the open `.rpf`
+count and CPU before calling it a hang:
+
+```sh
+lsof -p "$(pgrep -f 'GTA5_Enhanced.exe' | head -1)" | grep -c '\.rpf'
+```
+
+Three or more open archives and real CPU mean loading. Zero archives and 0 % CPU mean
+the render thread failed; read `agility-proxy.log` for the device result.
 
 ### The game runs but the intro stutters and pipelines "compile" for seconds
 
@@ -81,7 +127,7 @@ That is shader translation in D3DMetal, not a broken install. Watch the Metal HU
 `agility-proxy.log` grows one block per process:
 
 ```
-proxy: host=<exe> provider=<d3d12_gptk.dll | d3d12_wine.dll>
+proxy: host=<exe> provider=<d3d12_gptk.dll | d3d12_stock.dll>
 proxy: real d3d12 at <path>
 proxy: D3D12CreateDevice(adapter=..., level=0xc000) -> 0x00000000
 ```
@@ -89,7 +135,8 @@ proxy: D3D12CreateDevice(adapter=..., level=0xc000) -> 0x00000000
 `0x00000000` is success. A `gta5_enhanced.exe` block that stops right after
 `provider=` means the real DLL failed to load. A block that shows
 `D3D12GetInterface(CLSID_D3D12SDKConfiguration)` proves the Agility path reached the
-proxy.
+proxy. A `launcher.exe` block that says `proxy: D3D12 not offered to this host` is
+correct and expected.
 
 ## Starting over
 
@@ -99,4 +146,5 @@ proxy.
 ./install.sh
 ```
 
-BridgePlay itself is untouched by the uninstaller except for the per-app gamefix.
+BridgePlay itself is untouched by the uninstaller except for the per-app gamefix and
+the DXVK backend folder the installer created.
