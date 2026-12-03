@@ -223,10 +223,18 @@ Controller) so the game reads the DualShock itself and keeps the touchpad and PS
 ./perf.sh hud on       # MTL_HUD_ENABLED=1 for the next launch
 ```
 
-Levers that matter on this stack, largest first: DLSS mapped to MetalFX through D3DMetal's
-`nvapi64` shim (needs `NVAPI=1`), `ResScalingType` in `settings.xml`, and a frame cap
-under the panel refresh. GPU time and frame interval come from the Metal HUD, not from
-feel.
+Levers that matter on this stack, largest first:
+
+1. DLSS mapped to MetalFX through D3DMetal's `nvapi64` shim: `./perf.sh nvapi on` writes
+   `NVAPI=1`, and DLSS appears in the game menu on the next launch.
+2. `ResScalingType` in `settings.xml` renders below the window size and lets a scaler bring
+   it back. Leave it at `0` when DLSS or FSR is on, or the two scalers stack.
+3. `FrameLimit` in `settings.xml` is an FPS value. Keep it under the panel refresh; `60`
+   matches the game's own `RefreshRate`.
+4. `./perf.sh hud on` sets `MTL_HUD_ENABLED=1` for the next launch. Read GPU time and frame
+   interval there, not by feel.
+
+`./install.sh` rewrites the gamefix with `NVAPI=0`; run `./perf.sh nvapi on` again after it.
 
 On a 16 GB Mac, apply the memory profile first: the Maximum RT preset asks for 12 GB of
 video memory, and video memory is system memory. The profile costs ray tracing and one
