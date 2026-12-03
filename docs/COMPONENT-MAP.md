@@ -5,7 +5,7 @@ path, stays inert, or is disabled. This is the rule the installer follows.
 
 | Game component | Nearest Metal feature | Decision | Where it is handled |
 |---|---|---|---|
-| `nvngx_dlss.dll` | MetalFX temporal upscaler, reached through Apple's `nvngx`/`nvapi64` | Map | `NVAPI=1`, stager in `install.sh`, gate patch |
+| `nvngx_dlss.dll` | MetalFX temporal upscaler, reached through Apple's `nvngx`/`nvapi64` | Off (blocked) | Staging the pair aborts the Rockstar launcher (`0x80000101`); `NVAPI=0` |
 | `nvngx_dlssg.dll`, `sl.dlss_g.dll` | MetalFX frame interpolation | Off | Opt-in only; BridgePlay records a WindowServer hang on a D3DMetal build |
 | `sl.interposer.dll`, `sl.common.dll`, `sl.pcl.dll` | No Metal API; they only swap DLSS and Reflex into the device | Inert | Its D3D12 hooks pass through D3DMetal |
 | `sl.reflex.dll` | None. `MTLSharedEvent` is not a latency API | Inert | No Metal equivalent to map to |
@@ -20,19 +20,16 @@ path, stays inert, or is disabled. This is the rule the installer follows.
 | `dxgi.dll` (Apple) | `CAMetalLayer` swapchain | Map | Staged beside the exe |
 | `d3d12.dll`, `d3d12core.dll` (proxy) | D3DMetal | Map | Agility proxy |
 
-## The DLSS gate
+## Why DLSS stays off
 
-BridgePlay applies Apple's `nvapi64`/`nvngx` pair only when its graphics backend is
-`d3dmetal`. This setup sets `BACKEND=dxvk` so the Rockstar launcher keeps its D3D11 path, so
-the pair was staged and then disabled.
+BridgePlay applies Apple's `nvapi64`/`nvngx` pair only on a `d3dmetal` backend, and this
+setup needs `BACKEND=dxvk` for the launcher. Staging the pair into the engine's `lib/wine`
+and widening that gate made the launcher's CEF load Apple's builtin NVAPI and abort with
+`EXCEPTION_WINE_ASSERTION` (`0x80000101`) during the SCS title list fetch. The launcher then
+closed before the game started. Removing the pair restores the launch.
 
-`tools/patch-nvapi-gate.py` widens that one condition to accept app 3240220. The gate patch is
-reversible and `install.sh` re-applies it after a BridgePlay update.
-
-```sh
-./tools/patch-nvapi-gate.py --check
-./tools/patch-nvapi-gate.py --revert
-```
+`NVAPI=0` is the only working value on this stack. `install.sh` writes it, and `./perf.sh
+nvapi on` refuses.
 
 ## What cannot be mapped
 

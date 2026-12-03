@@ -226,10 +226,10 @@ Controller) so the game reads the DualShock itself and keeps the touchpad and PS
 
 Levers that matter on this stack, largest first:
 
-1. DLSS mapped to MetalFX through D3DMetal's `nvapi64` shim: `./perf.sh nvapi on` writes
-   `NVAPI=1`, `./install.sh` stages Apple's `nvapi64`/`nvngx` pair, and widens BridgePlay's
-   one gate so the pair also applies on the `dxvk` backend this setup needs. A BridgePlay
-   update replaces its script; `./install.sh` re-applies the patch.
+1. DLSS would map to MetalFX through D3DMetal's `nvapi64` pair, but the pair cannot load
+   here: staging it into the engine makes the Rockstar launcher's CEF abort with
+   `0x80000101` before the game starts. `NVAPI=0` is written by `install.sh`, and
+   `./perf.sh nvapi on` refuses. FSR is the only upscaler on this stack.
 2. `ResScalingType` in `settings.xml` renders below the window size and lets a scaler bring
    it back. Leave it at `0` when DLSS or FSR is on, or the two scalers stack.
 3. `FrameLimit` in `settings.xml` is an FPS value. Keep it under the panel refresh; `60`
@@ -237,7 +237,8 @@ Levers that matter on this stack, largest first:
 4. `./perf.sh hud on` sets `MTL_HUD_ENABLED=1` for the next launch. Read GPU time and frame
    interval there, not by feel.
 
-`./install.sh` keeps an existing `NVAPI=` and `MTL_HUD_ENABLED=` line instead of resetting it.
+`./install.sh` writes `NVAPI=0` and keeps an existing `MTL_HUD_ENABLED=` line instead of
+resetting it.
 
 On a 16 GB Mac, apply the memory profile first: the Maximum RT preset asks for 12 GB of
 video memory, and video memory is system memory. The profile costs ray tracing and one

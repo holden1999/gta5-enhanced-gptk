@@ -71,12 +71,28 @@ A Steam "Verify integrity" restores the shipped forwarder. Run `./install.sh` ag
 
 The game sees an adapter it cannot use. Two causes:
 
-- `NVAPI=1` advertises an NVIDIA adapter that D3DMetal does not back. The installer
-  writes `NVAPI=0`.
+- `NVAPI=1` advertises an NVIDIA adapter that D3DMetal does not back, and it also aborts the
+  launcher (next section). The installer writes `NVAPI=0`.
 - The game is loading DXVK's `dxgi` instead of Apple's. Check that `dxgi.dll` and
   `dxgi.so` exist in the game folder and that the gamefix carries `dxgi=n,b`.
   `bridgeplay-wine.log` saying `backend=dxvk` is expected: that backend is for the
   launcher, and the game-folder pair overrides it for the game.
+
+### The Rockstar launcher closes and the game never starts
+
+The launcher log ends with `Exception: 0x80000101` right after "Retrieving apps and packages
+list". That code is `EXCEPTION_WINE_ASSERTION`: the launcher's CEF loaded Apple's builtin
+`nvapi64` and aborted. The pair must not be in the engine:
+
+```sh
+for R in "$HOME/Library/Application Support/bridgeplay/runners/"*/CrossOver/lib/wine; do
+  rm -f "$R/x86_64-windows/nvapi64.dll" "$R/x86_64-windows/nvngx.dll" \
+        "$R/x86_64-unix/nvapi64.so" "$R/x86_64-unix/nvngx.so"
+done
+./perf.sh nvapi off
+```
+
+The installer writes `NVAPI=0` for this reason.
 
 ### `ERR_SYS_SYSREQ_GPU`
 

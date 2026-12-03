@@ -93,6 +93,12 @@ MAX_RT = {
 }
 PROFILES["max-rt"] = MAX_RT
 
+# Cuts the memory that textures and effects cost, and leaves ray tracing exactly as the game
+# has it. Use when RT stays on but Very High textures push the Wine app past 10 GB.
+SMALL = {key: value for key, value in LOW.items()
+         if not key.startswith("Raytracing_") and not key.startswith("RT")}
+PROFILES["small"] = SMALL
+
 
 def default_path():
     steam = os.environ.get("STEAM_SUPPORT", os.path.expanduser("~/Library/Application Support/Steam"))

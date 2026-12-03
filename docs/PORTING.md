@@ -31,11 +31,10 @@ Three independent blockers:
 
 Measured levers, in order of effect per unit of risk:
 
-1. **DLSS through D3DMetal's `nvapi64` shim** (`D3DM_ENABLE_METALFX=1`, in-game DLSS
-   Quality/Balanced). D3DMetal maps it to MetalFX spatial upscaling; at 1440p output it is
-   the largest single win. It needs `NVAPI=1` in the gamefix, which was disabled during
-   bring-up because it advertised an adapter the old DXGI path could not use. That cause is
-   gone since Apple's `dxgi` replaced Wine's, so this is now a candidate for an A/B run.
+1. **DLSS through D3DMetal's `nvapi64` shim** would map to MetalFX spatial upscaling and is
+   the largest single win on paper, but it cannot be enabled here: staging Apple's
+   `nvapi64`/`nvngx` pair makes the Rockstar launcher abort with `0x80000101` before the
+   game starts. Keep `NVAPI=0`.
 2. **Internal resolution scale** in `settings.xml` (`ResScalingType`) with the panel at
    2560x1440. Rendering at 1080p and letting MetalFX scale is cheaper than 1440p native.
 3. **Metal HUD measurement**, so a change is judged on GPU time and frame interval instead

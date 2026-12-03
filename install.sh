@@ -233,7 +233,8 @@ CONF="$BP_SUPPORT/gamefixes/$APPID.conf"
 NVAPI_WANT=0
 HUD_WANT=""
 if [ -f "$CONF" ]; then
-  v=$(sed -n 's/^NVAPI=\([01]\)$/\1/p' "$CONF" | head -1); [ -n "$v" ] && NVAPI_WANT=$v
+  v=$(sed -n 's/^NVAPI=\([01]\)$/\1/p' "$CONF" | head -1)
+  if [ "$v" = 1 ]; then warn "NVAPI=1 is not supported here; writing NVAPI=0"; fi
   v=$(sed -n 's/^MTL_HUD_ENABLED=\([01]\)$/\1/p' "$CONF" | head -1); [ -n "$v" ] && HUD_WANT=$v
 fi
 CONF_BODY="# GTA V Enhanced under BridgePlay + Apple D3DMetal (managed by gta5-enhanced-gptk)
@@ -265,40 +266,12 @@ else
   if [ "$MODE" = install ]; then log "  wrote   gamefixes/$APPID.conf"; else log "  plan    gamefixes/$APPID.conf"; fi
 fi
 
-# --- 5b. NVAPI shim: DLSS on MetalFX ---------------------------------------
-# Apple's nvapi64 and nvngx ship inside the GPTK tree, but BridgePlay only stages them
-# when the engine also carries them in lib/wine. Copy the pair, PE and unix half, so the
-# gamefix's NVAPI=1 has something to load.
-if [ "$NVAPI_WANT" = 1 ]; then
-  log "== NVAPI shim (DLSS on MetalFX)"
-  for f in nvapi64.dll nvngx.dll; do
-    src="$GPTK/wine/x86_64-windows/$f"
-    if [ -f "$src" ]; then
-      stage_file "$src" "$RUNNER/lib/wine/x86_64-windows/$f" "lib/wine/x86_64-windows/$f"
-    else
-      warn "no $f in $GPTK/wine/x86_64-windows"
-    fi
-  done
-  for f in nvapi64.so nvngx.so; do
-    src="$GPTK/wine/x86_64-unix/$f"
-    if [ -f "$src" ]; then
-      stage_file "$src" "$RUNNER/lib/wine/x86_64-unix/$f" "lib/wine/x86_64-unix/$f"
-    else
-      warn "no $f in $GPTK/wine/x86_64-unix"
-    fi
-  done
-  log "  note    BridgePlay enables these only with BACKEND=d3dmetal. The gate patch below"
-  log "          widens that check for this app, so DLSS can appear on the dxvk backend."
-  if [ -x "$HERE/tools/patch-nvapi-gate.py" ]; then
-    if [ "$MODE" = install ]; then
-      "$HERE/tools/patch-nvapi-gate.py" --apply || warn "could not patch the BridgePlay NVAPI gate"
-    else
-      "$HERE/tools/patch-nvapi-gate.py" --check || true
-    fi
-  fi
-else
-  log "== NVAPI shim (off; run ./perf.sh nvapi on, then ./install.sh again)"
-fi
+# --- 5b. NVAPI stays off ----------------------------------------------------
+# Apple's nvapi64/nvngx pair would map DLSS to MetalFX, but staging it into lib/wine makes
+# the Rockstar launcher's CEF load Apple's builtin NVAPI and abort with
+# EXCEPTION_WINE_ASSERTION (0x80000101) during the title list fetch. The launcher then
+# closes before the game starts. DLSS is not available on this stack; NVAPI=0 is written
+# above and ./perf.sh refuses to turn it on.
 
 # --- 6. Steam launch options ------------------------------------------------
 log "== Steam launch options"
