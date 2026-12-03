@@ -87,6 +87,147 @@ static int guid_equal(const GUID *a, const GUID *b) {
   return 1;
 }
 
+/* ---- capability permutation ------------------------------------------------------------
+ * The game asks for a feature level and a set of capabilities; the Metal device answers with
+ * what Apple's GPU actually has. These structs mirror d3d12.h for the queries we record, so
+ * the proxy does not pull in the header and its GUID declarations. Feature numbers are the
+ * stable d3d12.h values (FEATURE_LEVELS 2, SHADER_MODEL 7, OPTIONS1 8, ARCHITECTURE 1,
+ * OPTIONS5 27, OPTIONS6 30, OPTIONS7 32). */
+typedef HRESULT (WINAPI *check_feature_t)(void *self, UINT feature, void *data, UINT size);
+typedef struct { UINT NumFeatureLevels; const UINT *pFeatureLevelsRequested; UINT MaxSupportedFeatureLevel; } feature_levels_t;
+typedef struct { UINT HighestShaderModel; } shader_model_t;
+typedef struct { int WaveOps; UINT WaveLaneCountMin; UINT WaveLaneCountMax; UINT TotalLaneCount; int ExpandedComputeResourceStates; int Int64ShaderOps; } options1_t;
+typedef struct { int SRVOnlyTiledResourceTier3; UINT RenderPassesTier; UINT RaytracingTier; } options5_t;
+typedef struct { int AdditionalShadingRatesSupported; int PerPrimitiveShadingRateSupportedWithViewportIndexing; UINT VariableShadingRateTier; UINT ShadingRateImageTileSize; int BackgroundProcessingSupported; } options6_t;
+typedef struct { UINT MeshShaderTier; UINT SamplerFeedbackTier; } options7_t;
+typedef struct { UINT NodeIndex; int TileBasedRenderer; int UMA; int CacheCoherentUMA; int IsolatedMMU; } architecture1_t;
+
+static const char *feature_level_name(UINT level) {
+  switch (level) {
+    case 0xC200u: return "12_2";
+    case 0xC100u: return "12_1";
+    case 0xC000u: return "12_0";
+    case 0xB100u: return "11_1";
+    case 0xB000u: return "11_0";
+    default: return "unknown";
+  }
+}
+
+static const char *rt_tier_name(UINT tier) {
+  switch (tier) {
+    case 11u: return "1_1";
+    case 10u: return "1_0";
+    default: return "none";
+  }
+}
+
+static void log_device_capabilities(void *device) {
+  static int logged = 0;
+  void **vt;
+  check_feature_t check;
+  HRESULT hr;
+  char line[300];
+  UINT levels[3] = {0xC200u, 0xC100u, 0xC000u};
+  feature_levels_t fl;
+  shader_model_t sm;
+  options1_t o1;
+  options5_t o5;
+  options6_t o6;
+  options7_t o7;
+  architecture1_t arch;
+
+  if (logged || !device) return;
+  logged = 1;
+  vt = *(void ***)device;
+  check = (check_feature_t)vt[13]; /* ID3D12Device::CheckFeatureSupport */
+  if (!check) return;
+
+  fl.NumFeatureLevels = 3;
+  fl.pFeatureLevelsRequested = levels;
+  fl.MaxSupportedFeatureLevel = 0;
+  hr = check(device, 2, &fl, sizeof fl);
+  wsprintfA(line, "proxy: caps feature_level=0x%X (%s) hr=0x%08lX",
+            fl.MaxSupportedFeatureLevel, feature_level_name(fl.MaxSupportedFeatureLevel),
+            (unsigned long)hr);
+  log_line(line);
+
+  sm.HighestShaderModel = 0x67; /* ask for 6.7; the device answers with its highest */
+  hr = check(device, 7, &sm, sizeof sm);
+  wsprintfA(line, "proxy: caps shader_model=0x%X hr=0x%08lX", sm.HighestShaderModel,
+            (unsigned long)hr);
+  log_line(line);
+
+  arch.NodeIndex = 0;
+  arch.TileBasedRenderer = arch.UMA = arch.CacheCoherentUMA = arch.IsolatedMMU = 0;
+  hr = check(device, 16, &arch, sizeof arch);
+  if (FAILED(hr)) {
+    arch.NodeIndex = 0;
+    arch.TileBasedRenderer = arch.UMA = arch.CacheCoherentUMA = arch.IsolatedMMU = 0;
+    hr = check(device, 1, &arch, sizeof arch);
+  }
+  wsprintfA(line, "proxy: caps architecture tile_based=%d uma=%d coherent_uma=%d isolated_mmu=%d hr=0x%08lX",
+            arch.TileBasedRenderer, arch.UMA, arch.CacheCoherentUMA, arch.IsolatedMMU,
+            (unsigned long)hr);
+  log_line(line);
+
+  o1.WaveOps = 0;
+  o1.WaveLaneCountMin = o1.WaveLaneCountMax = o1.TotalLaneCount = 0;
+  o1.ExpandedComputeResourceStates = o1.Int64ShaderOps = 0;
+  hr = check(device, 8, &o1, sizeof o1);
+  wsprintfA(line, "proxy: caps wave_ops=%d lanes=%u..%u total=%u hr=0x%08lX",
+            o1.WaveOps, o1.WaveLaneCountMin, o1.WaveLaneCountMax, o1.TotalLaneCount,
+            (unsigned long)hr);
+  log_line(line);
+
+  o5.SRVOnlyTiledResourceTier3 = 0;
+  o5.RenderPassesTier = o5.RaytracingTier = 0;
+  hr = check(device, 27, &o5, sizeof o5);
+  wsprintfA(line, "proxy: caps render_passes_tier=%u raytracing_tier=%u (%s) hr=0x%08lX",
+            o5.RenderPassesTier, o5.RaytracingTier, rt_tier_name(o5.RaytracingTier),
+            (unsigned long)hr);
+  log_line(line);
+
+  o6.AdditionalShadingRatesSupported = 0;
+  o6.PerPrimitiveShadingRateSupportedWithViewportIndexing = 0;
+  o6.VariableShadingRateTier = 0;
+  o6.ShadingRateImageTileSize = 0;
+  o6.BackgroundProcessingSupported = 0;
+  hr = check(device, 30, &o6, sizeof o6);
+  wsprintfA(line, "proxy: caps vrs_tier=%u tile=%u background=%d hr=0x%08lX",
+            o6.VariableShadingRateTier, o6.ShadingRateImageTileSize,
+            o6.BackgroundProcessingSupported, (unsigned long)hr);
+  log_line(line);
+
+  o7.MeshShaderTier = 0;
+  o7.SamplerFeedbackTier = 0;
+  hr = check(device, 32, &o7, sizeof o7);
+  wsprintfA(line, "proxy: caps mesh_shader_tier=%u sampler_feedback_tier=%u hr=0x%08lX",
+            o7.MeshShaderTier, o7.SamplerFeedbackTier, (unsigned long)hr);
+  log_line(line);
+}
+
+/* A refused feature level is retried on the next lower one, so a host that asks for 12_2 on
+ * a device that only offers 12_0 still gets a device instead of a hard failure. */
+static HRESULT create_device_ladder(void *adapter, UINT level, const GUID *riid, void **device) {
+  static const UINT ladder[] = {0xC200u, 0xC100u, 0xC000u};
+  HRESULT hr;
+  char line[200];
+  UINT i;
+
+  if (!real_create_device) return E_NOINTERFACE;
+  hr = real_create_device(adapter, level, riid, device);
+  if (SUCCEEDED(hr)) return hr;
+  for (i = 0; i < 3; i++) {
+    if (ladder[i] >= level) continue;
+    hr = real_create_device(adapter, ladder[i], riid, device);
+    wsprintfA(line, "proxy: level 0x%X refused, permuted to 0x%X (%s) -> 0x%08lX", level,
+              ladder[i], feature_level_name(ladder[i]), (unsigned long)hr);
+    log_line(line);
+    if (SUCCEEDED(hr)) return hr;
+  }
+  return hr;
+}
+
 static void load_real(void) {
   char self[MAX_PATH];
   char dir[MAX_PATH];
@@ -279,10 +420,11 @@ static HRESULT WINAPI df_create_device(stub_object *self, void *adapter, UINT le
   char line[160];
   (void)self;
   load_real();
-  hr = real_create_device ? real_create_device(adapter, level, riid, device) : E_NOINTERFACE;
+  hr = create_device_ladder(adapter, level, riid, device);
   wsprintfA(line, "proxy: DeviceFactory::CreateDevice(adapter=%p, level=0x%x) -> 0x%08lX",
             adapter, level, (unsigned long)hr);
   log_line(line);
+  if (SUCCEEDED(hr) && device && *device) log_device_capabilities(*device);
   return hr;
 }
 
@@ -370,15 +512,16 @@ __declspec(dllexport) HRESULT WINAPI D3D12CreateDevice(void *adapter, UINT level
   char line[160];
   load_real();
   if (stub_only) return E_NOINTERFACE;
-  hr = real_create_device ? real_create_device(adapter, level, riid, device) : E_NOINTERFACE;
+  hr = create_device_ladder(adapter, level, riid, device);
   if (FAILED(hr) && adapter != NULL && real_create_device) {
-    hr = real_create_device(NULL, level, riid, device);
+    hr = create_device_ladder(NULL, level, riid, device);
     wsprintfA(line, "proxy: retried with the default adapter -> 0x%08lX", (unsigned long)hr);
     log_line(line);
   }
   wsprintfA(line, "proxy: D3D12CreateDevice(adapter=%p, level=0x%x) -> 0x%08lX", adapter, level,
             (unsigned long)hr);
   log_line(line);
+  if (SUCCEEDED(hr) && device && *device) log_device_capabilities(*device);
   return hr;
 }
 

@@ -93,6 +93,24 @@ makes the wrapper stage that trio into the prefix on every launch.
 
 ## What the proxy implements
 
+The proxy also records the capability permutation. After a device is created it asks the
+device what it supports and writes one line per feature to `C:\agility-proxy.log`:
+
+```
+proxy: caps feature_level=0xC200 (12_2)
+proxy: caps shader_model=0x67
+proxy: caps architecture tile_based=0 uma=0 coherent_uma=0 isolated_mmu=0
+proxy: caps wave_ops=1 lanes=32..32 total=1024
+proxy: caps render_passes_tier=2 raytracing_tier=11 (1_1)
+proxy: caps vrs_tier=0 tile=0 background=1
+proxy: caps mesh_shader_tier=10 sampler_feedback_tier=0
+```
+
+A refused feature level is retried on the next lower one (`12_2` to `12_1` to `12_0`) and the
+step is logged, so a host that asks for more than the Metal device offers still gets a device.
+A successful request is returned unchanged. The measured table lives in
+[FEATURE-MAP.md](FEATURE-MAP.md).
+
 `D3D12GetInterface` answers three CLSIDs that D3DMetal 4.0b3 does not:
 
 | CLSID | Returned object |

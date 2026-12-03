@@ -143,7 +143,8 @@ The proxy selects by host executable. A name containing `gta5` or `playgtav` get
 Apple's `d3d12_gptk.dll`. Every other host is answered `E_NOINTERFACE`, so the launcher
 keeps its D3D11 path instead of loading Wine's vkd3d on top of DXVK.
 
-Full detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+Full detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Feature map, request to Metal
+answer: [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md).
 Symptom to fix: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Verify
