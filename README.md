@@ -226,7 +226,10 @@ Controller) so the game reads the DualShock itself and keeps the touchpad and PS
 Levers that matter on this stack, largest first:
 
 1. DLSS mapped to MetalFX through D3DMetal's `nvapi64` shim: `./perf.sh nvapi on` writes
-   `NVAPI=1`, and DLSS appears in the game menu on the next launch.
+   `NVAPI=1`, and `./install.sh` stages Apple's `nvapi64`/`nvngx` pair into the engine.
+   BridgePlay enables the pair only when its backend is `d3dmetal`. This install uses
+   `BACKEND=dxvk` so the launcher keeps working, so DLSS stays hidden until that gate
+   changes; the files are in place for when it does.
 2. `ResScalingType` in `settings.xml` renders below the window size and lets a scaler bring
    it back. Leave it at `0` when DLSS or FSR is on, or the two scalers stack.
 3. `FrameLimit` in `settings.xml` is an FPS value. Keep it under the panel refresh; `60`
@@ -234,7 +237,7 @@ Levers that matter on this stack, largest first:
 4. `./perf.sh hud on` sets `MTL_HUD_ENABLED=1` for the next launch. Read GPU time and frame
    interval there, not by feel.
 
-`./install.sh` rewrites the gamefix with `NVAPI=0`; run `./perf.sh nvapi on` again after it.
+`./install.sh` keeps an existing `NVAPI=` and `MTL_HUD_ENABLED=` line instead of resetting it.
 
 On a 16 GB Mac, apply the memory profile first: the Maximum RT preset asks for 12 GB of
 video memory, and video memory is system memory. The profile costs ray tracing and one

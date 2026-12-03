@@ -229,8 +229,15 @@ stage_file "$GPTK/external/libd3dshared.dylib"  "$GAME/dxgi.so"  "game dxgi.so"
 # --- 5. BridgePlay gamefix --------------------------------------------------
 log "== BridgePlay gamefix"
 CONF="$BP_SUPPORT/gamefixes/$APPID.conf"
+# Keep a choice made with ./perf.sh: an install must not silently turn DLSS or the HUD off.
+NVAPI_WANT=0
+HUD_WANT=""
+if [ -f "$CONF" ]; then
+  v=$(sed -n 's/^NVAPI=\([01]\)$/\1/p' "$CONF" | head -1); [ -n "$v" ] && NVAPI_WANT=$v
+  v=$(sed -n 's/^MTL_HUD_ENABLED=\([01]\)$/\1/p' "$CONF" | head -1); [ -n "$v" ] && HUD_WANT=$v
+fi
 CONF_BODY="# GTA V Enhanced under BridgePlay + Apple D3DMetal (managed by gta5-enhanced-gptk)
-NVAPI=0
+NVAPI=$NVAPI_WANT
 # DXVK serves the Rockstar launcher's D3D11 and its DXGID3D10CreateDevice. Apple's
 # D3DMetal implements neither, and without this the launcher stops at
 # \"[subsystem] Initializing group 1...\" or faults once its auto-update lands.
@@ -243,6 +250,8 @@ ARGS=-nobattleye
 # D3D12GetInterface aborts with \"unimplemented function\" (ERR_GFX_INIT).
 DLLOVERRIDES=dxgi=n,b;d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b
 "
+[ -z "$HUD_WANT" ] || CONF_BODY="${CONF_BODY}MTL_HUD_ENABLED=$HUD_WANT
+"
 if [ -f "$CONF" ] && [ "$(cat "$CONF")" = "$(printf '%s' "$CONF_BODY")" ]; then
   log "  ok      gamefixes/$APPID.conf"
 else
@@ -254,6 +263,34 @@ else
     printf '%s' "$CONF_BODY" > "$CONF"
   fi
   if [ "$MODE" = install ]; then log "  wrote   gamefixes/$APPID.conf"; else log "  plan    gamefixes/$APPID.conf"; fi
+fi
+
+# --- 5b. NVAPI shim: DLSS on MetalFX ---------------------------------------
+# Apple's nvapi64 and nvngx ship inside the GPTK tree, but BridgePlay only stages them
+# when the engine also carries them in lib/wine. Copy the pair, PE and unix half, so the
+# gamefix's NVAPI=1 has something to load.
+if [ "$NVAPI_WANT" = 1 ]; then
+  log "== NVAPI shim (DLSS on MetalFX)"
+  for f in nvapi64.dll nvngx.dll; do
+    src="$GPTK/wine/x86_64-windows/$f"
+    if [ -f "$src" ]; then
+      stage_file "$src" "$RUNNER/lib/wine/x86_64-windows/$f" "lib/wine/x86_64-windows/$f"
+    else
+      warn "no $f in $GPTK/wine/x86_64-windows"
+    fi
+  done
+  for f in nvapi64.so nvngx.so; do
+    src="$GPTK/wine/x86_64-unix/$f"
+    if [ -f "$src" ]; then
+      stage_file "$src" "$RUNNER/lib/wine/x86_64-unix/$f" "lib/wine/x86_64-unix/$f"
+    else
+      warn "no $f in $GPTK/wine/x86_64-unix"
+    fi
+  done
+  log "  note    BridgePlay enables these only with BACKEND=d3dmetal; BACKEND=dxvk logs"
+  log "          'NVAPI=1 not applied, dxvk is not d3dmetal' and DLSS stays hidden."
+else
+  log "== NVAPI shim (off; run ./perf.sh nvapi on, then ./install.sh again)"
 fi
 
 # --- 6. Steam launch options ------------------------------------------------

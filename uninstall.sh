@@ -24,8 +24,8 @@ act() { case "$MODE" in check) printf '  would  %s\n' "$*" ;; dry) printf '  dry
 
 restore() {
   local f="$1"
-  if [ -e "$f.gptk-bak" ]; then act mv -f "$f.gptk-bak" "$f"; log "  restored $f"; return 0; fi
-  if [ -e "$f" ]; then act rm -rf "$f"; log "  removed  $f"; fi
+  if [ -e "$f.gptk-bak" ]; then act mv -f "$f.gptk-bak" "$f"; if [ "$MODE" = install ]; then log "  restored $f"; fi; return 0; fi
+  if [ -e "$f" ]; then act rm -rf "$f"; if [ "$MODE" = install ]; then log "  removed  $f"; fi; fi
 }
 
 LIB=""
@@ -73,6 +73,8 @@ if [ -n "$ENGINE_W" ]; then
   if [ -L "$ENGINE_U/dxgi.so" ]; then act rm -f "$ENGINE_U/dxgi.so"; log "  removed  $ENGINE_U/dxgi.so"; fi
   restore "$ENGINE_W/d3d12.dll"
   if [ -L "$ENGINE_U/d3d12.so" ]; then act rm -f "$ENGINE_U/d3d12.so"; log "  removed  $ENGINE_U/d3d12.so"; fi
+  for f in nvapi64.dll nvngx.dll; do restore "$ENGINE_W/$f"; done
+  for f in nvapi64.so nvngx.so; do restore "$ENGINE_U/$f"; done
   NPB="$RUNNER/lib/notproton-backends/dxvk/x86_64-windows"
   if [ -d "$NPB" ]; then
     for f in dxgi.dll d3d10core.dll d3d11.dll; do restore "$NPB/$f"; done
