@@ -144,7 +144,8 @@ Apple's `d3d12_gptk.dll`. Every other host is answered `E_NOINTERFACE`, so the l
 keeps its D3D11 path instead of loading Wine's vkd3d on top of DXVK.
 
 Full detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Feature map, request to Metal
-answer: [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md).
+answer: [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md). Component map, module to Metal decision:
+[docs/COMPONENT-MAP.md](docs/COMPONENT-MAP.md).
 Symptom to fix: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Verify
@@ -226,10 +227,9 @@ Controller) so the game reads the DualShock itself and keeps the touchpad and PS
 Levers that matter on this stack, largest first:
 
 1. DLSS mapped to MetalFX through D3DMetal's `nvapi64` shim: `./perf.sh nvapi on` writes
-   `NVAPI=1`, and `./install.sh` stages Apple's `nvapi64`/`nvngx` pair into the engine.
-   BridgePlay enables the pair only when its backend is `d3dmetal`. This install uses
-   `BACKEND=dxvk` so the launcher keeps working, so DLSS stays hidden until that gate
-   changes; the files are in place for when it does.
+   `NVAPI=1`, `./install.sh` stages Apple's `nvapi64`/`nvngx` pair, and widens BridgePlay's
+   one gate so the pair also applies on the `dxvk` backend this setup needs. A BridgePlay
+   update replaces its script; `./install.sh` re-applies the patch.
 2. `ResScalingType` in `settings.xml` renders below the window size and lets a scaler bring
    it back. Leave it at `0` when DLSS or FSR is on, or the two scalers stack.
 3. `FrameLimit` in `settings.xml` is an FPS value. Keep it under the panel refresh; `60`

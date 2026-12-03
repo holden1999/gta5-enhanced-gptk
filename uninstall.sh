@@ -83,6 +83,13 @@ if [ -n "$ENGINE_W" ]; then
 fi
 
 log "== restoring BridgePlay gamefix and Steam launch options"
+if [ -x "$HERE/tools/patch-nvapi-gate.py" ]; then
+  if [ "$MODE" = install ]; then
+    "$HERE/tools/patch-nvapi-gate.py" --revert || true
+  else
+    "$HERE/tools/patch-nvapi-gate.py" --check || true
+  fi
+fi
 restore "$BP_SUPPORT/gamefixes/$APPID.conf"
 for f in "$STEAM_SUPPORT"/userdata/*/config/localconfig.vdf; do
   [ -f "$f.gptk-bak" ] || continue

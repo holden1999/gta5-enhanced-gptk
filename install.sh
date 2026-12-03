@@ -287,8 +287,15 @@ if [ "$NVAPI_WANT" = 1 ]; then
       warn "no $f in $GPTK/wine/x86_64-unix"
     fi
   done
-  log "  note    BridgePlay enables these only with BACKEND=d3dmetal; BACKEND=dxvk logs"
-  log "          'NVAPI=1 not applied, dxvk is not d3dmetal' and DLSS stays hidden."
+  log "  note    BridgePlay enables these only with BACKEND=d3dmetal. The gate patch below"
+  log "          widens that check for this app, so DLSS can appear on the dxvk backend."
+  if [ -x "$HERE/tools/patch-nvapi-gate.py" ]; then
+    if [ "$MODE" = install ]; then
+      "$HERE/tools/patch-nvapi-gate.py" --apply || warn "could not patch the BridgePlay NVAPI gate"
+    else
+      "$HERE/tools/patch-nvapi-gate.py" --check || true
+    fi
+  fi
 else
   log "== NVAPI shim (off; run ./perf.sh nvapi on, then ./install.sh again)"
 fi
