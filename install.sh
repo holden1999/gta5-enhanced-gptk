@@ -232,6 +232,8 @@ CONF="$BP_SUPPORT/gamefixes/$APPID.conf"
 # Keep a choice made with ./perf.sh: an install must not silently turn DLSS or the HUD off.
 NVAPI_WANT=0
 HUD_WANT=""
+BACKEND_WANT=dxvk
+[ -f "$PFX/.d3d11-apple" ] && BACKEND_WANT=d3dmetal
 if [ -f "$CONF" ]; then
   v=$(sed -n 's/^NVAPI=\([01]\)$/\1/p' "$CONF" | head -1)
   if [ "$v" = 1 ]; then warn "NVAPI=1 is not supported here; writing NVAPI=0"; fi
@@ -239,10 +241,10 @@ if [ -f "$CONF" ]; then
 fi
 CONF_BODY="# GTA V Enhanced under BridgePlay + Apple D3DMetal (managed by gta5-enhanced-gptk)
 NVAPI=$NVAPI_WANT
-# DXVK serves the Rockstar launcher's D3D11 and its DXGID3D10CreateDevice. Apple's
-# D3DMetal implements neither, and without this the launcher stops at
-# \"[subsystem] Initializing group 1...\" or faults once its auto-update lands.
-BACKEND=dxvk
+# BACKEND picks what BridgePlay stages for the launcher's D3D11: dxvk by default, or
+# d3dmetal when tools/set-d3d11-backend.py apple has staged Apple's pair and left the
+# .d3d11-apple marker in the prefix.
+BACKEND=$BACKEND_WANT
 ROCKSTAR_SHIM=1
 ARGS=-nobattleye
 # dxgi=n,b loads the game's own Apple dxgi from the game folder, so the launcher gets
@@ -279,8 +281,8 @@ if [ -x "$HERE/tools/set-launch-options.py" ]; then
   if [ "$MODE" != install ]; then
     "$HERE/tools/set-launch-options.py" --appid "$APPID" --check || true
   else
-    "$HERE/tools/set-launch-options.py" --appid "$APPID" --value 'WINEMSYNC=1 CX_GRAPHICS_BACKEND=dxvk %command%' || \
-      warn "launch options unchanged; set them by hand: WINEMSYNC=1 CX_GRAPHICS_BACKEND=dxvk %command%"
+    "$HERE/tools/set-launch-options.py" --appid "$APPID" --value "WINEMSYNC=1 CX_GRAPHICS_BACKEND=$BACKEND_WANT %command%" || \
+      warn "launch options unchanged; set them by hand: WINEMSYNC=1 CX_GRAPHICS_BACKEND=$BACKEND_WANT %command%"
   fi
 fi
 

@@ -31,6 +31,23 @@ closed before the game started. Removing the pair restores the launch.
 `NVAPI=0` is the only working value on this stack. `install.sh` writes it, and `./perf.sh
 nvapi on` refuses.
 
+## Launcher D3D11
+
+The Rockstar launcher paints its CEF window through D3D11. By default that goes
+D3D11 -> DXVK -> MoltenVK -> Metal, because DXVK also answers `DXGID3D10CreateDevice`.
+Apple's GPTK ships a second D3D11 front end, `d3d11.dll` plus `d3d10.dll` and `d3d11.so`,
+that goes straight to D3DMetal.
+
+```sh
+python3 tools/set-d3d11-backend.py check   # which pair is in the prefix
+python3 tools/set-d3d11-backend.py apple   # D3DMetal front end, BACKEND=d3dmetal
+python3 tools/set-d3d11-backend.py dxvk    # back to the DXVK front end
+```
+
+The tool backs up each replaced file once, writes `BACKEND=d3dmetal` into the gamefix so
+BridgePlay stops staging DXVK, and drops a `.d3d11-apple` marker that `install.sh` reads.
+The game is unaffected: it loads its own `dxgi.dll` and `d3d12.dll` from the game folder.
+
 ## What cannot be mapped
 
 Metal has no equivalent for three of the components:
