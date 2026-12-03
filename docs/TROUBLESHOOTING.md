@@ -225,9 +225,20 @@ over Bluetooth the last line reads:
 DirectInput       Wireless Controller	Wireless Controller
 ```
 
-If the pad reaches DirectInput but the game ignores it, connect it before the game starts and
-check Steam's per-game controller setting. Steam Input turns the pad into a virtual Xbox pad;
-turning it off lets the game read the DualShock directly, with PS prompts and the touchpad.
+If XInput still reports no pad, Wine's HID bus is preferring the raw HID node. The `+hid`
+trace says `ignoring non-hidraw device 054c:09cc with usages 0001:0005`, and the raw node is
+not a gamepad to XInput. Let the bus use SDL's device instead:
+
+```sh
+WINEPREFIX=<prefix> wine reg add "HKLM\System\CurrentControlSet\Services\winebus" \
+  /v DisableHidraw /t REG_DWORD /d 1 /f
+```
+
+`./install.sh` writes this. Restart the game; the pad then appears in XInput slot 0. Measured
+on this prefix: `XInputGetState(0)` returns 0, slots 1 to 3 return `0x48F`. Connect the pad
+before the game starts, because Wine does not hot-plug a Bluetooth pad into a running winebus.
+
+A DualShock 3 is not a macOS GameController and does not work over Bluetooth. Use USB.
 
 ### The game runs but the intro stutters and pipelines "compile" for seconds
 

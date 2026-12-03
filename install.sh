@@ -174,6 +174,26 @@ else
   warn "Without it the Rockstar launcher cannot draw its window and the title never starts."
 fi
 
+# --- 2c. DualShock 4: let SDL create the gamepad ----------------------------
+# Wine's HID bus prefers the raw HID node for a DualShock 4, and that node is not a gamepad
+# to XInput, so the pad stays invisible. DisableHidraw makes the bus use SDL's non-hidraw
+# device instead; XInput then sees the pad in slot 0.
+WINE_BIN="$RUNNER/lib/wine/x86_64-unix/wine"
+if [ -x "$WINE_BIN" ]; then
+  log "== controller: DualShock 4 through SDL"
+  if [ "$MODE" = install ]; then
+    if WINEPREFIX="$PFX" CX_ROOT="$RUNNER" WINEDEBUG=-all "$WINE_BIN" reg add \
+         'HKLM\System\CurrentControlSet\Services\winebus' /v DisableHidraw /t REG_DWORD /d 1 /f \
+         >/dev/null 2>&1; then
+      log "  wrote   winebus DisableHidraw=1"
+    else
+      warn "could not set winebus DisableHidraw; see docs/TROUBLESHOOTING.md"
+    fi
+  else
+    log "  plan    winebus DisableHidraw=1"
+  fi
+fi
+
 # --- 3. prefix-level D3D ----------------------------------------------------
 log "== prefix: D3DMetal pair, framework, stock fallback"
 stage_file "$GPTK/wine/x86_64-windows/d3d12.dll" "$SYS/d3d12_gptk.dll" "system32 d3d12_gptk.dll (Apple D3DMetal)"
