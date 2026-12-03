@@ -186,11 +186,16 @@ PASS
 sh app/build-app.sh        # builds ~/Applications/GTA V Enhanced.app
 ```
 
-The bundle runs a preflight (proxy pair, Apple `dxgi` pair, `BACKEND=dxvk`,
-`d3d12core=n,b`, `dxgi=n,b`) and then opens `steam://rungameid/3240220`, so Steam,
-BridgePlay and the gamefix start the title exactly as Play does. It is a launcher,
-**not** a recompiled binary: the game still runs x86-64 under Rosetta. What a real
-native build would take is written down in [docs/PORTING.md](docs/PORTING.md).
+The bundle runs a preflight (proxy pair, Apple `dxgi` pair, `BACKEND=dxvk` or
+`d3dmetal`, `d3d12core=n,b`, `dxgi=n,b`) and then opens `steam://rungameid/3240220`, so
+Steam, BridgePlay and the gamefix start the title exactly as Play does. It is a launcher,
+**not** a recompiled binary: the game still runs x86-64 under Rosetta, and the bundle
+changes launch and TCC identity, not frame time.
+
+[Grand-V](https://github.com/SebasKitten/Grand-V) is a different runtime: a WASM/WebGPU
+port served by its own Rust `.app`. It does not read or convert `GTA5_Enhanced.exe`, and
+its macOS gameplay validation is still pending. What a native build would take is written
+down in [docs/PORTING.md](docs/PORTING.md).
 
 ## Controller
 

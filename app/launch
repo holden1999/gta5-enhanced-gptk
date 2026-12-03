@@ -31,7 +31,7 @@ ok=1
 [ -f "$GAME/dxgi.so" ] || { ok=0; echo "missing game/dxgi.so (run install.sh)"; }
 grep -q 'd3d12core=n,b' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks d3d12core=n,b (run install.sh)"; }
 grep -q 'dxgi=n,b' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks dxgi=n,b (run install.sh)"; }
-grep -q '^BACKEND=dxvk' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks BACKEND=dxvk (run install.sh)"; }
+grep -Eq '^BACKEND=(dxvk|d3dmetal)' "$CONF" 2>/dev/null || { ok=0; echo "gamefix lacks BACKEND=dxvk|d3dmetal (run install.sh)"; }
 
 if [ "$CHECK" = 1 ]; then
   [ "$ok" = 1 ] && echo "patched chain present: $GAME"
