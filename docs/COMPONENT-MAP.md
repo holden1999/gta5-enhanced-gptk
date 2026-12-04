@@ -28,8 +28,9 @@ title list fetch. Removing the pair restores the launch.
 
 A different placement works: BridgePlay's `nvapi64` shim plus Apple's `nvapi.dll` and
 `nvngx` (from `nvngx-on-metalfx.dll`) in `system32`, with `DLLOVERRIDES` carrying
-`nvapi64=n,b;nvngx=n,b` and FSR2/FSR3/frame generation off. `install.sh` does not stage
-that shim; treat it as a manual path.
+`nvapi64=n,b;nvngx=n,b` and FSR2/FSR3/frame generation off. The `nvngx.dll` must be Apple's
+135,632-byte file. A 1,032-byte `nvngx.dll` is Wine's placeholder and exports no NGX entry
+point, so DLSS cannot start. `install.sh` does not stage that shim; treat it as a manual path.
 
 `NVAPI=0` remains the default. `install.sh` writes it, and `./perf.sh nvapi on` refuses.
 
