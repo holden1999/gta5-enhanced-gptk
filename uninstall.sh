@@ -91,9 +91,12 @@ if [ -n "$RUNNER" ] && [ -x "$WINE_BIN" ] && \
    WINEPREFIX="$PFX" CX_ROOT="$RUNNER" WINEDEBUG=-all "$WINE_BIN" reg query \
      'HKLM\System\CurrentControlSet\Services\winebus' /v DisableHidraw >/dev/null 2>&1; then
   if [ "$MODE" = install ]; then
-    WINEPREFIX="$PFX" CX_ROOT="$RUNNER" WINEDEBUG=-all "$WINE_BIN" reg delete \
-      'HKLM\System\CurrentControlSet\Services\winebus' /v DisableHidraw /f >/dev/null 2>&1 || true
-    log "  removed  winebus DisableHidraw"
+    if WINEPREFIX="$PFX" CX_ROOT="$RUNNER" WINEDEBUG=-all "$WINE_BIN" reg delete \
+         'HKLM\System\CurrentControlSet\Services\winebus' /v DisableHidraw /f >/dev/null 2>&1; then
+      log "  removed  winebus DisableHidraw"
+    else
+      log "  warning: could not remove winebus DisableHidraw"
+    fi
   else
     log "  would    delete winebus DisableHidraw"
   fi
@@ -113,4 +116,6 @@ for f in "$STEAM_SUPPORT"/userdata/*/config/localconfig.vdf; do
 done
 
 log ""
-[ "$MODE" = install ] && log "uninstalled. Steam 'Verify integrity of game files' restores any shipped file left over."
+if [ "$MODE" = install ]; then
+  log "uninstalled. Steam 'Verify integrity of game files' restores any shipped file left over."
+fi
