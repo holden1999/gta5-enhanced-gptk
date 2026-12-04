@@ -7,7 +7,7 @@ records the answer and retries a lower level when a request is refused.
 Read the live values from the proxy log after any launch or after `./verify.sh`:
 
 ```sh
-grep caps '/Volumes/Samsung/SteamLibrary/steamapps/compatdata/3240220/pfx/drive_c/agility-proxy.log'
+grep caps "<SteamLibrary>/steamapps/compatdata/3240220/pfx/drive_c/agility-proxy.log"
 ```
 
 ## Measured on M4 / macOS 27.2 / D3DMetal 4.0b3

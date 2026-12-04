@@ -49,56 +49,6 @@ MEMORY = {
 
 PROFILES = {"memory": MEMORY}
 
-# For a 16 GB Mac that still swaps with the memory profile: Normal textures, every effect at
-# its lowest useful step, shorter LOD distance, fewer streamed peds and vehicles.
-LOW = dict(MEMORY)
-LOW.update({
-    "TextureQuality": "0",
-    "ShadowQuality": "1",
-    "ReflectionQuality": "1",
-    "WaterQuality": "1",
-    "GrassQuality": "1",
-    "ParticleQuality": "1",
-    "Tessellation": "1",
-    "AnisotropicFiltering": "2",
-    "HDTextureSwapsPerFrame": "25",
-    "LodScale": "0.800000",
-    "MaxLodScale": "0.800000",
-    "CityDensity": "0.800000",
-    "PedVarietyMultiplier": "0.800000",
-    "VehicleVarietyMultiplier": "0.800000",
-})
-PROFILES["low"] = LOW
-
-# Every ray-tracing feature at its highest quality, full-resolution RT reflections, all BVH
-# types. Composes with whatever base the other profiles set: only RT keys are touched.
-MAX_RT = {
-    "Raytracing_Enabled": "true",
-    "Raytracing_StaticBvhEnabled": "true",
-    "Raytracing_DynamicBvhEnabled": "true",
-    "Raytracing_TreeBvhEnabled": "true",
-    "Raytracing_GrassBvhEnabled": "true",
-    "RTShadows_Enabled": "true",
-    "RTShadows_Quality": "3",
-    "RTAmbientOcclusion_Enabled": "true",
-    "RTAmbientOcclusion_Quality": "3",
-    "RTReflection_Enabled": "true",
-    "RTReflection_Quality": "3",
-    "RTIndirectDiffuse_Enabled": "true",
-    "RTIndirectDiffuse_Quality": "3",
-    "RTCharacterShadow_Enabled": "true",
-    "RTApplyAOToFillLights": "true",
-    "RTIndirectDiffuse_SecondBounce_Enabled": "true",
-    "RTReflection_FullRes_Enabled": "true",
-}
-PROFILES["max-rt"] = MAX_RT
-
-# Cuts the memory that textures and effects cost, and leaves ray tracing exactly as the game
-# has it. Use when RT stays on but Very High textures push the Wine app past 10 GB.
-SMALL = {key: value for key, value in LOW.items()
-         if not key.startswith("Raytracing_") and not key.startswith("RT")}
-PROFILES["small"] = SMALL
-
 
 def default_path():
     steam = os.environ.get("STEAM_SUPPORT", os.path.expanduser("~/Library/Application Support/Steam"))
@@ -119,8 +69,8 @@ def default_path():
 
 
 def game_running():
-    out = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True).stdout
-    return "GTA5_Enhanced.exe" in out
+    return subprocess.run(["pgrep", "-f", r"GTA5_Enhanced\.exe"],
+                          stdout=subprocess.DEVNULL).returncode == 0
 
 
 def value(text, key):
@@ -133,7 +83,6 @@ def main():
     ap.add_argument("--file")
     ap.add_argument("--profile", choices=sorted(PROFILES))
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
 
     path = args.file or default_path()
@@ -149,7 +98,7 @@ def main():
     if args.check or args.profile is None:
         return 0
 
-    if game_running() and not args.force:
+    if game_running():
         print("the game is running; quit it first, it rewrites settings.xml on exit", file=sys.stderr)
         return 2
 

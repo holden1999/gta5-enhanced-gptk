@@ -92,7 +92,8 @@ done
 ./perf.sh nvapi off
 ```
 
-The installer writes `NVAPI=0` for this reason.
+The installer writes `NVAPI=0` for this reason. A manual shim in `system32` (not
+`lib/wine`) avoids this crash; see `docs/COMPONENT-MAP.md`.
 
 ### `ERR_SYS_SYSREQ_GPU`
 
@@ -204,6 +205,7 @@ that lookup to time out. Check and pin it:
 ```sh
 ./tools/pin-hostname.sh --check        # lists 127.0.0.1, 192.168.2.1, 192.168.100.4
 sudo ./tools/pin-hostname.sh           # pins the LAN address in /etc/hosts
+sudo ./tools/pin-hostname.sh --remove  # undo the pin
 ```
 
 Upstream Bridgeplay traces a 60 s CEF timeout to this lookup. The rest of the wait is
@@ -234,9 +236,10 @@ WINEPREFIX=<prefix> wine reg add "HKLM\System\CurrentControlSet\Services\winebus
   /v DisableHidraw /t REG_DWORD /d 1 /f
 ```
 
-`./install.sh` writes this. Restart the game; the pad then appears in XInput slot 0. Measured
-on this prefix: `XInputGetState(0)` returns 0, slots 1 to 3 return `0x48F`. Connect the pad
-before the game starts, because Wine does not hot-plug a Bluetooth pad into a running winebus.
+`./install.sh` writes this. Restart the game and run `check-controller.py` again. If XInput
+still reports `0x48F` for every slot, the bus is still choosing the raw node and the key did
+not help on that prefix. Connect the pad before the game starts, because Wine does not hot-plug a
+Bluetooth pad into a running winebus.
 
 A DualShock 3 is not a macOS GameController and does not work over Bluetooth. Use USB.
 

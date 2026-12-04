@@ -31,10 +31,10 @@ Three independent blockers:
 
 Measured levers, in order of effect per unit of risk:
 
-1. **DLSS through D3DMetal's `nvapi64` shim** would map to MetalFX spatial upscaling and is
-   the largest single win on paper, but it cannot be enabled here: staging Apple's
-   `nvapi64`/`nvngx` pair makes the Rockstar launcher abort with `0x80000101` before the
-   game starts. Keep `NVAPI=0`.
+1. **DLSS through D3DMetal's `nvapi64` shim** maps to MetalFX temporal upscaling and is
+   the largest single win on paper. It works only as a manual shim (BridgePlay's shim plus
+   Apple's `nvapi.dll`/`nvngx` in `system32`, FSR off); `install.sh` keeps `NVAPI=0` and
+   does not stage it.
 2. **Internal resolution scale** in `settings.xml` (`ResScalingType`) with the panel at
    2560x1440. Rendering at 1080p and letting MetalFX scale is cheaper than 1440p native.
 3. **Metal HUD measurement**, so a change is judged on GPU time and frame interval instead

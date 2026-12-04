@@ -16,7 +16,21 @@ LIB=""; for c in "${CANDIDATES[@]}"; do [ -d "$c/steamapps/common/$GAMENAME" ] &
 [ -n "$LIB" ] || { echo "game not installed" >&2; exit 1; }
 
 PFX="$LIB/steamapps/compatdata/$APPID/pfx"
-RUNNER=""; for c in "$BP_SUPPORT"/runners/*/CrossOver; do [ -d "$c/lib64/apple_gptk" ] && RUNNER="$c"; done
+RUNNER=""
+BUILD="$(cat "$LIB/steamapps/compatdata/$APPID/notproton-build" 2>/dev/null | head -1)"
+if [ -n "$BUILD" ]; then
+  C="$BP_SUPPORT/runners/crossover-$BUILD/CrossOver"
+  if [ -d "$C/lib64/apple_gptk" ] && [ -f "$C/lib64/apple_gptk/external/libd3dshared.dylib" ]; then
+    RUNNER="$C"
+  fi
+fi
+if [ -z "$RUNNER" ]; then
+  for c in "$BP_SUPPORT"/runners/*/CrossOver; do
+    [ -d "$c/lib64/apple_gptk" ] || continue
+    [ -f "$c/lib64/apple_gptk/external/libd3dshared.dylib" ] || continue
+    RUNNER="$c"
+  done
+fi
 [ -n "$RUNNER" ] || { echo "no BridgePlay runner with Apple GPTK" >&2; exit 1; }
 
 TMP="$PFX/drive_c/gta5-verify"

@@ -46,8 +46,8 @@ def default_path():
 
 
 def game_running():
-    out = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True).stdout
-    return "GTA5_Enhanced.exe" in out
+    return subprocess.run(["pgrep", "-f", r"GTA5_Enhanced\.exe"],
+                          stdout=subprocess.DEVNULL).returncode == 0
 
 
 def current(text, key):
@@ -61,7 +61,6 @@ def main():
     ap.add_argument("--mode", choices=sorted(MODES))
     ap.add_argument("--pause-on-focus-loss", choices=["on", "off"])
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--force", action="store_true", help="write even while the game runs")
     args = ap.parse_args()
 
     path = args.file or default_path()
@@ -80,7 +79,7 @@ def main():
     if args.check or (args.mode is None and args.pause_on_focus_loss is None):
         return 0
 
-    if game_running() and not args.force:
+    if game_running():
         print("the game is running; quit it first, it rewrites settings.xml on exit", file=sys.stderr)
         return 2
 

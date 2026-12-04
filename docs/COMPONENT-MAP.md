@@ -5,7 +5,7 @@ path, stays inert, or is disabled. This is the rule the installer follows.
 
 | Game component | Nearest Metal feature | Decision | Where it is handled |
 |---|---|---|---|
-| `nvngx_dlss.dll` | MetalFX temporal upscaler, reached through Apple's `nvngx`/`nvapi64` | Off (blocked) | Staging the pair aborts the Rockstar launcher (`0x80000101`); `NVAPI=0` |
+| `nvngx_dlss.dll` | MetalFX temporal upscaler, reached through Apple's `nvngx`/`nvapi64` | Off by default; manual shim works | `install.sh` keeps `NVAPI=0`; manual shim uses `system32` |
 | `nvngx_dlssg.dll`, `sl.dlss_g.dll` | MetalFX frame interpolation | Off | Opt-in only; BridgePlay records a WindowServer hang on a D3DMetal build |
 | `sl.interposer.dll`, `sl.common.dll`, `sl.pcl.dll` | No Metal API; they only swap DLSS and Reflex into the device | Inert | Its D3D12 hooks pass through D3DMetal |
 | `sl.reflex.dll` | None. `MTLSharedEvent` is not a latency API | Inert | No Metal equivalent to map to |
@@ -20,16 +20,18 @@ path, stays inert, or is disabled. This is the rule the installer follows.
 | `dxgi.dll` (Apple) | `CAMetalLayer` swapchain | Map | Staged beside the exe |
 | `d3d12.dll`, `d3d12core.dll` (proxy) | D3DMetal | Map | Agility proxy |
 
-## Why DLSS stays off
+## Why DLSS is off by default
 
-BridgePlay applies Apple's `nvapi64`/`nvngx` pair only on a `d3dmetal` backend, and this
-setup needs `BACKEND=dxvk` for the launcher. Staging the pair into the engine's `lib/wine`
-and widening that gate made the launcher's CEF load Apple's builtin NVAPI and abort with
-`EXCEPTION_WINE_ASSERTION` (`0x80000101`) during the SCS title list fetch. The launcher then
-closed before the game started. Removing the pair restores the launch.
+Apple's `nvapi64`/`nvngx` pair staged into the engine's `lib/wine` makes the launcher's
+CEF load it and abort with `EXCEPTION_WINE_ASSERTION` (`0x80000101`) during the SCS
+title list fetch. Removing the pair restores the launch.
 
-`NVAPI=0` is the only working value on this stack. `install.sh` writes it, and `./perf.sh
-nvapi on` refuses.
+A different placement works: BridgePlay's `nvapi64` shim plus Apple's `nvapi.dll` and
+`nvngx` (from `nvngx-on-metalfx.dll`) in `system32`, with `DLLOVERRIDES` carrying
+`nvapi64=n,b;nvngx=n,b` and FSR2/FSR3/frame generation off. `install.sh` does not stage
+that shim; treat it as a manual path.
+
+`NVAPI=0` remains the default. `install.sh` writes it, and `./perf.sh nvapi on` refuses.
 
 ## Launcher D3D11
 

@@ -12,6 +12,7 @@ from the game folder.
   set-d3d11-backend.py dxvk
 """
 import argparse
+import glob
 import hashlib
 import os
 import re
@@ -22,7 +23,7 @@ APPID = "3240220"
 
 
 def steam_support():
-    base = os.path.expanduser("~/Library/Application Support/Steam")
+    base = os.environ.get("STEAM_SUPPORT", os.path.expanduser("~/Library/Application Support/Steam"))
     libs = [base]
     vdf = os.path.join(base, "steamapps", "libraryfolders.vdf")
     if os.path.isfile(vdf):
@@ -37,13 +38,19 @@ def steam_support():
 
 
 def runner_gptk(lib):
-    build_file = os.path.join(lib, "steamapps", "compatdata", APPID, "notproton-build")
-    if not os.path.isfile(build_file):
-        return None
-    build = open(build_file).read().split()[0]
     root = os.path.expanduser("~/Library/Application Support/bridgeplay/runners")
-    gptk = os.path.join(root, "crossover-%s" % build, "CrossOver", "lib64", "apple_gptk")
-    return gptk if os.path.isdir(gptk) else None
+    build_file = os.path.join(lib, "steamapps", "compatdata", APPID, "notproton-build")
+    candidates = []
+    if os.path.isfile(build_file):
+        build = open(build_file).read().split()[0]
+        candidates.append(os.path.join(root, "crossover-%s" % build, "CrossOver", "lib64", "apple_gptk"))
+    for path in glob.glob(os.path.join(root, "crossover-*", "CrossOver", "lib64", "apple_gptk")):
+        if path not in candidates:
+            candidates.append(path)
+    for gptk in candidates:
+        if os.path.isdir(gptk) and os.path.isfile(os.path.join(gptk, "external", "libd3dshared.dylib")):
+            return gptk
+    return None
 
 
 def digest(path):

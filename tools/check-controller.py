@@ -86,15 +86,16 @@ def directinput(pfx):
     loader = wine_loader()
     if not (os.path.isfile(src) and cc and loader):
         return None
-    out = os.path.join(tempfile.mkdtemp(prefix="gta5-pad-"), "dinput_enum.exe")
-    build = subprocess.run([cc, "-O2", src, "-o", out, "-ldinput8", "-ldxguid"],
-                           capture_output=True, text=True)
-    if build.returncode != 0:
-        return None
-    env = dict(os.environ, WINEPREFIX=pfx, WINEMSYNC="1")
-    run = subprocess.run([loader, out], capture_output=True, text=True, env=env, timeout=60)
-    lines = [l for l in run.stdout.splitlines() if l.strip()]
-    return lines or []
+    with tempfile.TemporaryDirectory(prefix="gta5-pad-") as td:
+        out = os.path.join(td, "dinput_enum.exe")
+        build = subprocess.run([cc, "-O2", src, "-o", out, "-ldinput8", "-ldxguid"],
+                               capture_output=True, text=True)
+        if build.returncode != 0:
+            return None
+        env = dict(os.environ, WINEPREFIX=pfx, WINEMSYNC="1")
+        run = subprocess.run([loader, out], capture_output=True, text=True, env=env, timeout=60)
+        lines = [l for l in run.stdout.splitlines() if l.strip()]
+        return lines or []
 
 
 def main():

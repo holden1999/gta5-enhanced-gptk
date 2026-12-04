@@ -62,17 +62,21 @@ log "== removing prefix patches"
 restore "$SYS/d3d12_gptk.dll"
 restore "$SYS/d3d12_gptk.so"
 restore "$SYS/D3DMetal.framework"
-restore "$SYS/dxgi.dll"
-restore "$SYS/dxgi.so"
 restore "$SYS/d3d12_wine.dll"
 restore "$SYS/d3d12.dll"
+
+SETTINGS="$(find "$PFX/drive_c/users" -path '*/Documents/Rockstar Games/GTAV Enhanced/settings.xml' -print -quit 2>/dev/null || true)"
+if [ -n "$SETTINGS" ] && [ -f "$SETTINGS.gptk-bak" ]; then
+  log "== restoring video settings"
+  restore "$SETTINGS"
+fi
 
 if [ -n "$ENGINE_W" ]; then
   log "== removing engine patches"
   restore "$ENGINE_W/dxgi.dll"
-  if [ -L "$ENGINE_U/dxgi.so" ]; then act rm -f "$ENGINE_U/dxgi.so"; log "  removed  $ENGINE_U/dxgi.so"; fi
+  if [ -L "$ENGINE_U/dxgi.so" ]; then act rm -f "$ENGINE_U/dxgi.so"; if [ "$MODE" = install ]; then log "  removed  $ENGINE_U/dxgi.so"; fi; fi
   restore "$ENGINE_W/d3d12.dll"
-  if [ -L "$ENGINE_U/d3d12.so" ]; then act rm -f "$ENGINE_U/d3d12.so"; log "  removed  $ENGINE_U/d3d12.so"; fi
+  if [ -L "$ENGINE_U/d3d12.so" ]; then act rm -f "$ENGINE_U/d3d12.so"; if [ "$MODE" = install ]; then log "  removed  $ENGINE_U/d3d12.so"; fi; fi
   for f in nvapi64.dll nvngx.dll; do restore "$ENGINE_W/$f"; done
   for f in nvapi64.so nvngx.so; do restore "$ENGINE_U/$f"; done
   NPB="$RUNNER/lib/notproton-backends/dxvk/x86_64-windows"
@@ -82,16 +86,29 @@ if [ -n "$ENGINE_W" ]; then
   fi
 fi
 
+WINE_BIN="$RUNNER/lib/wine/x86_64-unix/wine"
+if [ -n "$RUNNER" ] && [ -x "$WINE_BIN" ] && \
+   WINEPREFIX="$PFX" CX_ROOT="$RUNNER" WINEDEBUG=-all "$WINE_BIN" reg query \
+     'HKLM\System\CurrentControlSet\Services\winebus' /v DisableHidraw >/dev/null 2>&1; then
+  if [ "$MODE" = install ]; then
+    WINEPREFIX="$PFX" CX_ROOT="$RUNNER" WINEDEBUG=-all "$WINE_BIN" reg delete \
+      'HKLM\System\CurrentControlSet\Services\winebus' /v DisableHidraw /f >/dev/null 2>&1 || true
+    log "  removed  winebus DisableHidraw"
+  else
+    log "  would    delete winebus DisableHidraw"
+  fi
+fi
+
 log "== restoring BridgePlay gamefix and Steam launch options"
 restore "$BP_SUPPORT/gamefixes/$APPID.conf"
 for f in "$STEAM_SUPPORT"/userdata/*/config/localconfig.vdf; do
   [ -f "$f.gptk-bak" ] || continue
   # Only this app's key: restoring the whole file would revert every other title too.
   if [ "$MODE" = install ]; then
-    "$HERE/tools/restore-launch-options.py" --appid "$APPID" --file "$f" --backup "$f.gptk-bak" || \
+    "$HERE/tools/set-launch-options.py" --appid "$APPID" --restore --file "$f" --backup "$f.gptk-bak" || \
       echo "  warning: could not restore LaunchOptions in $f"
   else
-    "$HERE/tools/restore-launch-options.py" --appid "$APPID" --file "$f" --backup "$f.gptk-bak" --check || true
+    "$HERE/tools/set-launch-options.py" --appid "$APPID" --restore --file "$f" --backup "$f.gptk-bak" --check || true
   fi
 done
 

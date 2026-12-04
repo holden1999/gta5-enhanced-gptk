@@ -249,8 +249,7 @@ stage_file "$GPTK/external/libd3dshared.dylib"  "$GAME/dxgi.so"  "game dxgi.so"
 # --- 5. BridgePlay gamefix --------------------------------------------------
 log "== BridgePlay gamefix"
 CONF="$BP_SUPPORT/gamefixes/$APPID.conf"
-# Keep a choice made with ./perf.sh: an install must not silently turn DLSS or the HUD off.
-NVAPI_WANT=0
+# Keep the HUD choice; NVAPI stays 0 because Apple's pair in lib/wine aborts the launcher.
 HUD_WANT=""
 BACKEND_WANT=dxvk
 [ -f "$PFX/.d3d11-apple" ] && BACKEND_WANT=d3dmetal
@@ -259,41 +258,55 @@ if [ -f "$CONF" ]; then
   if [ "$v" = 1 ]; then warn "NVAPI=1 is not supported here; writing NVAPI=0"; fi
   v=$(sed -n 's/^MTL_HUD_ENABLED=\([01]\)$/\1/p' "$CONF" | head -1); [ -n "$v" ] && HUD_WANT=$v
 fi
-CONF_BODY="# GTA V Enhanced under BridgePlay + Apple D3DMetal (managed by gta5-enhanced-gptk)
-NVAPI=$NVAPI_WANT
-# BACKEND picks what BridgePlay stages for the launcher's D3D11: dxvk by default, or
-# d3dmetal when tools/set-d3d11-backend.py apple has staged Apple's pair and left the
-# .d3d11-apple marker in the prefix.
-BACKEND=$BACKEND_WANT
-ROCKSTAR_SHIM=1
-ARGS=-nobattleye
-# dxgi=n,b loads the game's own Apple dxgi from the game folder, so the launcher gets
-# DXVK's dxgi from system32 and the game gets Apple's. d3d12core=n,b sends the game's
-# Agility activation to the proxy; without it Wine loads its own stub, whose
-# D3D12GetInterface aborts with \"unimplemented function\" (ERR_GFX_INIT).
-DLLOVERRIDES=dxgi=n,b;d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b
-"
-[ -z "$HUD_WANT" ] || CONF_BODY="${CONF_BODY}MTL_HUD_ENABLED=$HUD_WANT
-"
-if [ -f "$CONF" ] && [ "$(cat "$CONF")" = "$(printf '%s' "$CONF_BODY")" ]; then
+
+# Keep extra per-DLL overrides such as nvapi64=n,b from a manual shim setup.
+DEFAULT_OVR="dxgi=n,b;d3d12=n,b;d3d12core=n,b;d3d11=n,b;d3d10core=n,b"
+EXTRA_OVR=""
+OLD_OVR=""
+[ -f "$CONF" ] && OLD_OVR=$(sed -n 's/^DLLOVERRIDES=//p' "$CONF" | head -1)
+if [ -n "$OLD_OVR" ]; then
+  IFS=';' read -r -a parts <<< "$OLD_OVR"
+  for p in "${parts[@]}"; do
+    [ -n "$p" ] || continue
+    case ";$DEFAULT_OVR;" in *";$p;"*) ;; *) EXTRA_OVR="$EXTRA_OVR;$p" ;; esac
+  done
+fi
+
+CONF_TMP="$(mktemp "${TMPDIR:-/tmp}/gta5-conf.XXXXXX")"
+{
+  printf '# GTA V Enhanced under BridgePlay + Apple D3DMetal (managed by gta5-enhanced-gptk)\n'
+  printf '# Keys not listed below are kept from the previous conf.\n'
+  printf 'NVAPI=0\n'
+  printf 'BACKEND=%s\n' "$BACKEND_WANT"
+  printf 'ROCKSTAR_SHIM=1\n'
+  printf 'ARGS=-nobattleye\n'
+  printf 'DLLOVERRIDES=%s%s\n' "$DEFAULT_OVR" "$EXTRA_OVR"
+  [ -z "$HUD_WANT" ] || printf 'MTL_HUD_ENABLED=%s\n' "$HUD_WANT"
+  if [ -f "$CONF" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        ''|\#*|NVAPI=*|BACKEND=*|ROCKSTAR_SHIM=*|ARGS=*|DLLOVERRIDES=*|MTL_HUD_ENABLED=*) continue ;;
+      esac
+      printf '%s\n' "$line"
+    done < "$CONF"
+  fi
+} > "$CONF_TMP"
+
+if [ -f "$CONF" ] && cmp -s "$CONF_TMP" "$CONF"; then
   log "  ok      gamefixes/$APPID.conf"
+  rm -f "$CONF_TMP"
 else
   backup "$CONF"
   if [ "$MODE" = check ] || [ "$MODE" = dry ]; then
-    act write "$CONF"
+    rm -f "$CONF_TMP"
+    log "  plan    gamefixes/$APPID.conf"
   else
     mkdir -p "$(dirname "$CONF")"
-    printf '%s' "$CONF_BODY" > "$CONF"
+    cat "$CONF_TMP" > "$CONF"
+    rm -f "$CONF_TMP"
+    log "  wrote   gamefixes/$APPID.conf"
   fi
-  if [ "$MODE" = install ]; then log "  wrote   gamefixes/$APPID.conf"; else log "  plan    gamefixes/$APPID.conf"; fi
 fi
-
-# --- 5b. NVAPI stays off ----------------------------------------------------
-# Apple's nvapi64/nvngx pair would map DLSS to MetalFX, but staging it into lib/wine makes
-# the Rockstar launcher's CEF load Apple's builtin NVAPI and abort with
-# EXCEPTION_WINE_ASSERTION (0x80000101) during the title list fetch. The launcher then
-# closes before the game starts. DLSS is not available on this stack; NVAPI=0 is written
-# above and ./perf.sh refuses to turn it on.
 
 # --- 6. Steam launch options ------------------------------------------------
 log "== Steam launch options"

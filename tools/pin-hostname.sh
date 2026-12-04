@@ -8,10 +8,25 @@
 #
 #   ./tools/pin-hostname.sh --check     # show what the name resolves to
 #   sudo ./tools/pin-hostname.sh        # add the /etc/hosts line
+#   sudo ./tools/pin-hostname.sh --remove
 set -e
 
 name=$(scutil --get LocalHostName 2>/dev/null || hostname | sed 's/\.local$//')
 fqdn="$name.local"
+
+if [ "$1" = --remove ]; then
+    [ "$(id -u)" -eq 0 ] || { echo "run with sudo: sudo $0 --remove" >&2; exit 1; }
+    if ! awk -v h="$fqdn" '$2 == h { found = 1 } END { exit !found }' /etc/hosts; then
+        echo "$fqdn is not in /etc/hosts"
+        exit 0
+    fi
+    tmp=$(mktemp)
+    awk -v h="$fqdn" '$2 != h' /etc/hosts > "$tmp"
+    cat "$tmp" > /etc/hosts
+    rm -f "$tmp"
+    echo "removed $fqdn from /etc/hosts"
+    exit 0
+fi
 
 if [ "$1" = --check ]; then
     echo "host name:   $fqdn"

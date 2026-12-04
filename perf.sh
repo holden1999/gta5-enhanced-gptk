@@ -45,7 +45,6 @@ case "${1:-stats}" in
       exit 1
     fi
     set_key NVAPI 0; echo "NVAPI=0" ;;
-  ab)   set_hud 1; echo "HUD on. NVAPI stays 0: the launcher aborts when it is 1." ;;
   stats)
     PID="$(pgrep -f 'GTA5_Enhanced.exe' | head -1 || true)"
     echo "HUD: $(hud_state)   NVAPI: $(nvapi_state)"

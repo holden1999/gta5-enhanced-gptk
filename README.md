@@ -206,7 +206,7 @@ DirectInput. Check the whole chain with:
 ./tools/check-controller.py
 ```
 
-Expected with a DualShock 4 over Bluetooth:
+Example output when the pad reaches DirectInput:
 
 ```
 macOS HID         DUALSHOCK 4 Wireless Controller
@@ -231,10 +231,10 @@ Controller) so the game reads the DualShock itself and keeps the touchpad and PS
 
 Levers that matter on this stack, largest first:
 
-1. DLSS would map to MetalFX through D3DMetal's `nvapi64` pair, but the pair cannot load
-   here: staging it into the engine makes the Rockstar launcher's CEF abort with
-   `0x80000101` before the game starts. `NVAPI=0` is written by `install.sh`, and
-   `./perf.sh nvapi on` refuses. FSR is the only upscaler on this stack.
+1. DLSS maps to MetalFX only through a manual shim: BridgePlay's `nvapi64` shim plus
+   Apple's `nvapi.dll`/`nvngx` in `system32`, with `nvapi64=n,b;nvngx=n,b` and FSR2,
+   FSR3, and frame generation off. `install.sh` does not stage it, keeps `NVAPI=0`, and
+   `./perf.sh nvapi on` refuses. Without that shim, FSR is the only upscaler.
 2. `ResScalingType` in `settings.xml` renders below the window size and lets a scaler bring
    it back. Leave it at `0` when DLSS or FSR is on, or the two scalers stack.
 3. `FrameLimit` in `settings.xml` is an FPS value. Keep it under the panel refresh; `60`
@@ -281,8 +281,9 @@ one that must export `D3D12SDKVersion`, otherwise the game reads a garbage versi
 ./uninstall.sh          # --check to preview
 ```
 
-Restores every `.gptk-bak`, removes the staged DLLs, the DXVK backend folder and the
-gamefix, and puts the Steam launch options back.
+Restores the `.gptk-bak` files, including `settings.xml`, removes the staged DLLs, the
+winebus `DisableHidraw` value, the DXVK backend folder and the gamefix, and puts the
+Steam launch options back.
 
 ## Notes and limits
 
